@@ -14,7 +14,7 @@ from telegram.ext import (
     filters,
 )
 
-from .assistant import Assistant
+from .assistant import make_assistant
 from .config import Config
 from .knowledge import SUPPORTED, load_documents
 from .text import split_message
@@ -28,7 +28,7 @@ log = logging.getLogger("audiotele")
 class Bot:
     def __init__(self, config: Config):
         self.config = config
-        self.assistant = Assistant(config.model, config.effort, config.max_turns)
+        self.assistant = make_assistant(config.max_turns)
         self.reload()
 
     def reload(self) -> int:
@@ -107,6 +107,9 @@ class Bot:
         except anthropic.APIConnectionError:
             log.exception("Нет связи с Claude API")
             answer = "Нет связи с сервисом, попробуйте позже."
+        except Exception:
+            log.exception("Ошибка при получении ответа")
+            answer = "Сервис временно недоступен, попробуйте позже."
         for part in split_message(answer):
             await update.message.reply_text(part)
 

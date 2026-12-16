@@ -14,7 +14,7 @@ from pathlib import Path
 
 import anthropic
 
-from .assistant import Assistant
+from .assistant import make_assistant
 from .knowledge import load_documents
 from .text import split_message
 
@@ -50,11 +50,7 @@ def telegram(method: str, payload: dict) -> dict:
 
 
 def answer(question: str) -> str:
-    assistant = Assistant(
-        model=os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"),
-        effort=os.environ.get("CLAUDE_EFFORT", "low"),
-        max_turns=1,
-    )
+    assistant = make_assistant(max_turns=1)
     knowledge_dir = ROOT / os.environ.get("KNOWLEDGE_DIR", "knowledge_base")
     assistant.set_knowledge(load_documents(knowledge_dir))
     try:
@@ -67,6 +63,9 @@ def answer(question: str) -> str:
     except anthropic.APIConnectionError:
         log.exception("Нет связи с Claude API")
         return "Нет связи с сервисом, попробуйте позже."
+    except Exception:
+        log.exception("Ошибка при получении ответа")
+        return "Сервис временно недоступен, попробуйте позже."
 
 
 def allowed(user_id: int) -> bool:

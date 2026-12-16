@@ -3,3 +3,4 @@ python-telegram-bot>=22,<23
 pypdf>=7
 python-docx>=1.2
 python-dotenv>=1.2
+openai>=2

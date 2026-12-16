@@ -95,3 +95,52 @@ class Assistant:
             {"role": "assistant", "content": response.content}
         ]
         return text or NOT_ANSWERED
+
+
+class OpenAIAssistant:
+    """Тот же бот, но ответы генерирует ChatGPT (OpenAI API)."""
+
+    def __init__(self, model: str, max_turns: int):
+        import openai
+
+        self.client = openai.AsyncOpenAI()
+        self.model = model
+        self.max_turns = max_turns
+        self.system = ""
+        self.doc_count = 0
+        self.histories: dict[int, list] = {}
+
+    def set_knowledge(self, docs: list[Document]) -> None:
+        self.system = INSTRUCTIONS.format(knowledge=render(docs))
+        self.doc_count = len(docs)
+        self.histories.clear()
+
+    def reset(self, chat_id: int) -> None:
+        self.histories.pop(chat_id, None)
+
+    async def ask(self, chat_id: int, question: str) -> str:
+        history = self.histories.get(chat_id, [])[-self.max_turns * 2 :]
+        messages = history + [{"role": "user", "content": question}]
+        response = await self.client.chat.completions.create(
+            model=self.model,
+            messages=[{"role": "system", "content": self.system}] + messages,
+        )
+        text = (response.choices[0].message.content or "").strip()
+        log.info("chat=%s openai usage: %s", chat_id, response.usage)
+        if not text:
+            return NOT_ANSWERED
+        self.histories[chat_id] = messages + [{"role": "assistant", "content": text}]
+        return text
+
+
+def make_assistant(max_turns: int):
+    """ChatGPT, если задан OPENAI_API_KEY и не задан ANTHROPIC_API_KEY; иначе Claude."""
+    import os
+
+    if os.environ.get("OPENAI_API_KEY") and not os.environ.get("ANTHROPIC_API_KEY"):
+        return OpenAIAssistant(os.environ.get("OPENAI_MODEL", "gpt-5.6-terra"), max_turns)
+    return Assistant(
+        model=os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"),
+        effort=os.environ.get("CLAUDE_EFFORT", "low"),
+        max_turns=max_turns,
+    )
