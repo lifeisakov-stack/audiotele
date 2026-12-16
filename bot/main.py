@@ -17,27 +17,13 @@ from telegram.ext import (
 from .assistant import Assistant
 from .config import Config
 from .knowledge import SUPPORTED, load_documents
+from .text import split_message
 
 logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO
 )
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("audiotele")
-
-TG_LIMIT = 4000
-
-
-def split_message(text: str, limit: int = TG_LIMIT) -> list[str]:
-    parts = []
-    while len(text) > limit:
-        cut = text.rfind("\n", 0, limit)
-        if cut <= 0:
-            cut = limit
-        parts.append(text[:cut])
-        text = text[cut:].lstrip("\n")
-    parts.append(text)
-    return parts
-
 
 class Bot:
     def __init__(self, config: Config):

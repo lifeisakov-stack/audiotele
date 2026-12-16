@@ -3,7 +3,7 @@ from pathlib import Path
 import docx
 
 from bot.knowledge import load_documents, render
-from bot.main import split_message
+from bot.text import split_message
 
 
 def test_load_documents(tmp_path: Path):
