@@ -15,16 +15,13 @@ from pathlib import Path
 import anthropic
 
 from .assistant import make_assistant
+from .escalation import FORWARDED, GREETING, NOT_FORWARDED, it_chat_id, it_message, is_unanswered
 from .knowledge import load_documents
 from .text import split_message
 
 log = logging.getLogger("audiotele.webhook")
 
 ROOT = Path(__file__).resolve().parent.parent
-GREETING = (
-    "Здравствуйте! Я бот-помощник audiotele по техническим вопросам: "
-    "компьютер, микрофон, звук, доступы, Naumen. Опишите проблему одним сообщением."
-)
 
 
 def token() -> str:
@@ -79,6 +76,9 @@ def handle_update(update: dict) -> None:
     if not text:
         return
     chat_id = message["chat"]["id"]
+    if text.startswith("/id"):
+        telegram("sendMessage", {"chat_id": chat_id, "text": f"ID этого чата: {chat_id}"})
+        return
     if text.startswith("/"):
         telegram("sendMessage", {"chat_id": chat_id, "text": GREETING})
         return
@@ -86,7 +86,17 @@ def handle_update(update: dict) -> None:
         telegram("sendMessage", {"chat_id": chat_id, "text": "У вас нет доступа к этому боту."})
         return
     telegram("sendChatAction", {"chat_id": chat_id, "action": "typing"})
-    for part in split_message(answer(text)):
+    reply = answer(text)
+    if is_unanswered(reply):
+        it_chat = it_chat_id()
+        reply = NOT_FORWARDED
+        if it_chat:
+            try:
+                telegram("sendMessage", {"chat_id": it_chat, "text": it_message(message.get("from", {}), text)})
+                reply = FORWARDED
+            except Exception:
+                log.exception("Не удалось переслать обращение IT-специалисту")
+    for part in split_message(reply):
         telegram("sendMessage", {"chat_id": chat_id, "text": part})
 
 

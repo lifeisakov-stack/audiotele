@@ -20,14 +20,16 @@ INSTRUCTIONS = """Ты — ассистент компании audiotele. Отв
 - Отвечай на языке вопроса, по делу и коротко.
 - Используй только факты из базы знаний. Ничего не выдумывай: ни цен, ни сроков, \
 ни контактов, ни условий.
-- Если в базе знаний нет ответа, честно скажи, что не нашёл этого в базе знаний, \
-и предложи обратиться к ответственному сотруднику (если контакт есть в базе).
+- Если конкретной проблемы пользователя нет в базе знаний (или вопрос не о технических \
+проблемах), ответь ровно одним словом: {marker}
 - В конце ответа укажи источник: «Источник: <имя документа>».
 - Пиши обычным текстом без Markdown-разметки (без **, #, таблиц): ответ показывается в Telegram.
 
 <knowledge_base>
 {knowledge}
 </knowledge_base>"""
+
+NO_ANSWER_MARKER = "НЕТ_В_БАЗЕ"
 
 NOT_ANSWERED = "Не получилось ответить на этот вопрос. Попробуйте переформулировать."
 
@@ -47,7 +49,7 @@ class Assistant:
         self.system = [
             {
                 "type": "text",
-                "text": INSTRUCTIONS.format(knowledge=render(docs)),
+                "text": INSTRUCTIONS.format(knowledge=render(docs), marker=NO_ANSWER_MARKER),
                 "cache_control": {"type": "ephemeral", "ttl": "1h"},
             }
         ]
@@ -111,7 +113,7 @@ class OpenAIAssistant:
         self.histories: dict[int, list] = {}
 
     def set_knowledge(self, docs: list[Document]) -> None:
-        self.system = INSTRUCTIONS.format(knowledge=render(docs))
+        self.system = INSTRUCTIONS.format(knowledge=render(docs), marker=NO_ANSWER_MARKER)
         self.doc_count = len(docs)
         self.histories.clear()
 

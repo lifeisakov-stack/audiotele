@@ -18,6 +18,7 @@ from .assistant import make_assistant
 from .config import Config
 from .knowledge import SUPPORTED, load_documents
 from .text import split_message
+from .escalation import FORWARDED, GREETING, NOT_FORWARDED, it_chat_id, it_message, is_unanswered
 
 logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO
@@ -46,10 +47,7 @@ class Bot:
         return update.effective_user.id in self.config.admin_ids
 
     async def start(self, update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
-        text = (
-            "Здравствуйте! Я бот-помощник audiotele. Задайте вопрос — "
-            "отвечу по базе знаний компании.\n\n/reset — начать диалог заново"
-        )
+        text = GREETING + "\n\n/reset — начать диалог заново"
         if self.is_admin(update):
             text += (
                 "\n\nАдмин: пришлите файл (.md, .txt, .pdf, .docx), чтобы добавить "
@@ -57,6 +55,9 @@ class Bot:
                 "/docs — список документов"
             )
         await update.message.reply_text(text)
+
+    async def chat_id(self, update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+        await update.message.reply_text(f"ID этого чата: {update.effective_chat.id}")
 
     async def reset(self, update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         self.assistant.reset(update.effective_chat.id)
@@ -110,6 +111,15 @@ class Bot:
         except Exception:
             log.exception("Ошибка при получении ответа")
             answer = "Сервис временно недоступен, попробуйте позже."
+        if is_unanswered(answer):
+            answer = NOT_FORWARDED
+            if it_chat_id():
+                try:
+                    user = update.effective_user.to_dict()
+                    await context.bot.send_message(it_chat_id(), it_message(user, update.message.text))
+                    answer = FORWARDED
+                except Exception:
+                    log.exception("Не удалось переслать обращение IT-специалисту")
         for part in split_message(answer):
             await update.message.reply_text(part)
 
@@ -120,6 +130,7 @@ class Bot:
         app.add_handler(CommandHandler("reset", self.reset))
         app.add_handler(CommandHandler("reload", self.reload_cmd))
         app.add_handler(CommandHandler("docs", self.docs))
+        app.add_handler(CommandHandler("id", self.chat_id))
         app.add_handler(MessageHandler(filters.Document.ALL, self.upload))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self.question))
         log.info("Бот запущен")
