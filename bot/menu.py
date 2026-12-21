@@ -10,13 +10,14 @@ from pathlib import Path
 INSTALL = "📦 Установка программ"
 PROBLEMS = "🛠 Технические неполадки"
 CONTACT_IT = "👨‍💻 Обратиться к IT-специалисту"
+ASK_AI = "🤖 Спросить у AI"
 
 # кнопка → папка базы знаний
 SECTIONS = {INSTALL: "ustanovka", PROBLEMS: "neispravnosti"}
 SECTION_TITLES = {folder: title for title, folder in SECTIONS.items()}
 
 MAIN_KEYBOARD = {
-    "keyboard": [[{"text": INSTALL}], [{"text": PROBLEMS}], [{"text": CONTACT_IT}]],
+    "keyboard": [[{"text": INSTALL}], [{"text": PROBLEMS}], [{"text": ASK_AI}], [{"text": CONTACT_IT}]],
     "resize_keyboard": True,
     "is_persistent": True,
 }
@@ -28,6 +29,11 @@ SECTION_HINT = {
         "Если вашей проблемы здесь нет — просто напишите её своими словами."
     ),
 }
+
+AI_PROMPT = (
+    "Напишите ваш вопрос или проблему своими словами — AI-помощник ответит по базе знаний компании. "
+    "Если ответа в базе нет, обращение передадут IT-специалисту."
+)
 
 IT_PROMPT = (
     "Опишите проблему одним сообщением: что случилось, на каком компьютере / в какой программе. "
