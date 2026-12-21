@@ -16,6 +16,7 @@ import anthropic
 
 from .assistant import make_assistant
 from .escalation import FORWARDED, GREETING, NOT_FORWARDED, it_chat_id, it_message, is_unanswered, no_access
+from . import menu
 from .knowledge import load_documents
 from .text import split_message
 
@@ -46,10 +47,13 @@ def telegram(method: str, payload: dict) -> dict:
         return json.load(resp)
 
 
+def knowledge_dir() -> Path:
+    return ROOT / os.environ.get("KNOWLEDGE_DIR", "knowledge_base")
+
+
 def answer(question: str) -> str:
     assistant = make_assistant(max_turns=1)
-    knowledge_dir = ROOT / os.environ.get("KNOWLEDGE_DIR", "knowledge_base")
-    assistant.set_knowledge(load_documents(knowledge_dir))
+    assistant.set_knowledge(load_documents(knowledge_dir()))
     try:
         return asyncio.run(assistant.ask(0, question))
     except anthropic.RateLimitError:
@@ -70,34 +74,90 @@ def allowed(user_id: int) -> bool:
     return not ids or user_id in ids
 
 
+def send(chat_id: int, text: str, markup: dict | None = None) -> None:
+    parts = split_message(text)
+    for i, part in enumerate(parts):
+        payload = {"chat_id": chat_id, "text": part}
+        if markup and i == len(parts) - 1:
+            payload["reply_markup"] = markup
+        telegram("sendMessage", payload)
+
+
+def forward_to_it(user: dict, text: str, header: str) -> bool:
+    it_chat = it_chat_id()
+    if not it_chat:
+        return False
+    try:
+        telegram("sendMessage", {"chat_id": it_chat, "text": it_message(user, text, header)})
+        return True
+    except Exception:
+        log.exception("Не удалось переслать обращение IT-специалисту")
+        return False
+
+
+def handle_callback(query: dict) -> None:
+    telegram("answerCallbackQuery", {"callback_query_id": query["id"]})
+    user_id = query.get("from", {}).get("id", 0)
+    message = query.get("message") or {}
+    chat_id = message.get("chat", {}).get("id")
+    if chat_id is None:
+        return
+    if not allowed(user_id):
+        send(chat_id, no_access(user_id))
+        return
+    kind, _, rest = (query.get("data") or "").partition(":")
+    if kind == "s" and rest in menu.SECTION_TITLES:
+        send(chat_id, menu.SECTION_HINT[rest], menu.section_keyboard(knowledge_dir(), rest))
+    elif kind == "a":
+        folder, _, stem = rest.partition(":")
+        article = menu.find(knowledge_dir(), folder, stem) if folder in menu.SECTION_TITLES else None
+        if article is None:
+            send(chat_id, "Инструкция не найдена. Откройте раздел заново.", menu.MAIN_KEYBOARD)
+            return
+        send(chat_id, menu.article_text(article), menu.back_keyboard(folder))
+
+
 def handle_update(update: dict) -> None:
+    if "callback_query" in update:
+        handle_callback(update["callback_query"])
+        return
     message = update.get("message") or {}
     text = message.get("text")
     if not text:
         return
     chat_id = message["chat"]["id"]
+    user = message.get("from", {})
     if text.startswith("/id"):
         telegram("sendMessage", {"chat_id": chat_id, "text": f"ID этого чата: {chat_id}"})
         return
     if text.startswith("/"):
-        telegram("sendMessage", {"chat_id": chat_id, "text": GREETING})
+        send(chat_id, GREETING, menu.MAIN_KEYBOARD)
         return
-    if not allowed(message.get("from", {}).get("id", 0)):
-        telegram("sendMessage", {"chat_id": chat_id, "text": no_access(message.get("from", {}).get("id", 0))})
+    if not allowed(user.get("id", 0)):
+        send(chat_id, no_access(user.get("id", 0)))
         return
+
+    if text in menu.SECTIONS:
+        folder = menu.SECTIONS[text]
+        send(chat_id, menu.SECTION_HINT[folder], menu.section_keyboard(knowledge_dir(), folder))
+        return
+    if text == menu.CONTACT_IT:
+        if not it_chat_id():
+            send(chat_id, menu.IT_NOT_SET, menu.MAIN_KEYBOARD)
+            return
+        send(chat_id, menu.IT_PROMPT, {"force_reply": True, "input_field_placeholder": "Опишите проблему"})
+        return
+    replied = message.get("reply_to_message") or {}
+    if replied.get("from", {}).get("is_bot") and replied.get("text") == menu.IT_PROMPT:
+        ok = forward_to_it(user, text, "Обращение к IT-специалисту (кнопка в боте)")
+        send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD)
+        return
+
     telegram("sendChatAction", {"chat_id": chat_id, "action": "typing"})
     reply = answer(text)
     if is_unanswered(reply):
-        it_chat = it_chat_id()
-        reply = NOT_FORWARDED
-        if it_chat:
-            try:
-                telegram("sendMessage", {"chat_id": it_chat, "text": it_message(message.get("from", {}), text)})
-                reply = FORWARDED
-            except Exception:
-                log.exception("Не удалось переслать обращение IT-специалисту")
-    for part in split_message(reply):
-        telegram("sendMessage", {"chat_id": chat_id, "text": part})
+        reply = FORWARDED if forward_to_it(user, text, "Новое обращение (решения нет в базе знаний)") else NOT_FORWARDED
+    send(chat_id, reply, menu.MAIN_KEYBOARD)
 
 
 def set_webhook(host: str) -> dict:
@@ -106,7 +166,7 @@ def set_webhook(host: str) -> dict:
         {
             "url": f"https://{host}/api/webhook",
             "secret_token": webhook_secret(),
-            "allowed_updates": ["message"],
+            "allowed_updates": ["message", "callback_query"],
             "drop_pending_updates": True,
         },
     )
