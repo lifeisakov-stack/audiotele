@@ -135,6 +135,19 @@ def handle_callback(query: dict) -> None:
     if not allowed(user_id):
         send(chat_id, no_access(user_id))
         return
+    if query.get("data") == "m":
+        # «Назад в меню»: убрать экран раздела (и подсказку под ним) и вернуть клавиатуру меню
+        message_id = message.get("message_id")
+        ids = [message_id] if message_id else []
+        if message_id and (message.get("text") or "").startswith(menu.IT_PROMPT_TITLE):
+            ids.append(message_id + 1)  # подсказка «Напишите обращение…» идёт сразу следом
+        for mid in ids:
+            try:
+                telegram("deleteMessage", {"chat_id": chat_id, "message_id": mid})
+            except Exception:
+                pass
+        send(chat_id, menu.MENU_SHOWN, menu.MAIN_KEYBOARD)
+        return
     kind, _, node_id = (query.get("data") or "").partition(":")
     node = menu.find(knowledge_dir(), node_id) if kind == "n" else None
     if node is None:
@@ -168,7 +181,7 @@ def handle_update(update: dict) -> None:
         show(chat_id, menu.section(knowledge_dir(), menu.SECTIONS[text]))
         return
     if text == menu.ASK_AI:
-        send(chat_id, menu.AI_PROMPT, {"force_reply": True, "input_field_placeholder": "Ваш вопрос"}, html=True)
+        send(chat_id, menu.AI_PROMPT, menu.BACK_TO_MENU, html=True)
         return
     if text == menu.REMOTE:
         send(chat_id, menu.REMOTE_TEXT, menu.remote_keyboard(knowledge_dir()), html=True)
@@ -177,10 +190,11 @@ def handle_update(update: dict) -> None:
         if not it_chat_id():
             send(chat_id, menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
             return
-        send(chat_id, menu.IT_PROMPT, {"force_reply": True, "input_field_placeholder": "Опишите проблему"}, html=True)
+        send(chat_id, menu.IT_PROMPT, menu.BACK_TO_MENU, html=True)
+        send(chat_id, menu.IT_REPLY_HINT, {"force_reply": True, "input_field_placeholder": "Опишите проблему"})
         return
     replied = message.get("reply_to_message") or {}
-    if replied.get("from", {}).get("is_bot") and (replied.get("text") or "").startswith(menu.IT_PROMPT_TITLE):
+    if replied.get("from", {}).get("is_bot") and (replied.get("text") or "").startswith((menu.IT_PROMPT_TITLE, menu.IT_REPLY_HINT)):
         ok = forward_to_it(user, text, "Обращение к IT-специалисту (кнопка в боте)")
         send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
         return
