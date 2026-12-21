@@ -18,7 +18,7 @@ from .assistant import make_assistant
 from .config import Config
 from .knowledge import SUPPORTED, load_documents
 from .text import split_message
-from .escalation import FORWARDED, GREETING, NOT_FORWARDED, it_chat_id, it_message, is_unanswered
+from .escalation import FORWARDED, GREETING, NOT_FORWARDED, it_chat_id, it_message, is_unanswered, no_access
 
 logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO
@@ -92,7 +92,7 @@ class Bot:
 
     async def question(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not self.allowed(update):
-            await update.message.reply_text("У вас нет доступа к этому боту.")
+            await update.message.reply_text(no_access(update.effective_user.id))
             return
         if self.assistant.doc_count == 0:
             await update.message.reply_text("База знаний пока пуста.")

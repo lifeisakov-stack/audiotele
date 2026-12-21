@@ -15,7 +15,7 @@ from pathlib import Path
 import anthropic
 
 from .assistant import make_assistant
-from .escalation import FORWARDED, GREETING, NOT_FORWARDED, it_chat_id, it_message, is_unanswered
+from .escalation import FORWARDED, GREETING, NOT_FORWARDED, it_chat_id, it_message, is_unanswered, no_access
 from .knowledge import load_documents
 from .text import split_message
 
@@ -83,7 +83,7 @@ def handle_update(update: dict) -> None:
         telegram("sendMessage", {"chat_id": chat_id, "text": GREETING})
         return
     if not allowed(message.get("from", {}).get("id", 0)):
-        telegram("sendMessage", {"chat_id": chat_id, "text": "У вас нет доступа к этому боту."})
+        telegram("sendMessage", {"chat_id": chat_id, "text": no_access(message.get("from", {}).get("id", 0))})
         return
     telegram("sendChatAction", {"chat_id": chat_id, "action": "typing"})
     reply = answer(text)

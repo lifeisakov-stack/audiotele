@@ -36,3 +36,11 @@ def it_message(user: dict, question: str) -> str:
         f"От: {name} ({username}, id {user.get('id')})\n"
         f"Проблема: {question}"
     )
+
+
+def no_access(user_id: int) -> str:
+    return (
+        "У вас пока нет доступа к этому боту.\n"
+        f"Ваш Telegram ID: {user_id}\n"
+        "Передайте этот номер руководителю группы (РГ), чтобы вам открыли доступ."
+    )
