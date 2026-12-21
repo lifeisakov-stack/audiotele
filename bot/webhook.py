@@ -9,6 +9,8 @@ import hashlib
 import json
 import logging
 import os
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -18,7 +20,7 @@ from .assistant import make_assistant
 from .escalation import FORWARDED, GREETING, NOT_FORWARDED, it_chat_id, it_message, is_unanswered, no_access
 from . import menu
 from .knowledge import load_documents
-from .text import split_message
+from .text import TG_LIMIT, split_message
 
 log = logging.getLogger("audiotele.webhook")
 
@@ -43,8 +45,17 @@ def telegram(method: str, payload: dict) -> dict:
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.load(resp)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.load(resp)
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, ConnectionError, TimeoutError):
+            # редкие обрывы связи с Telegram — повторяем запрос
+            if attempt == 2:
+                raise
+            time.sleep(0.5 * (attempt + 1))
 
 
 def knowledge_dir() -> Path:
@@ -98,6 +109,22 @@ def forward_to_it(user: dict, text: str, header: str) -> bool:
         return False
 
 
+def show(chat_id: int, node: menu.Node, message_id: int | None = None) -> None:
+    """Показать раздел/статью. При нажатии кнопки — заменить текущее сообщение, а не слать новое."""
+    text, markup = menu.render(node)
+    if message_id and len(text) <= TG_LIMIT:
+        try:
+            telegram("editMessageText", {
+                "chat_id": chat_id, "message_id": message_id, "text": text,
+                "parse_mode": "HTML", "link_preview_options": {"is_disabled": True},
+                "reply_markup": markup,
+            })
+            return
+        except Exception:
+            log.warning("Не удалось изменить сообщение, отправляю новое", exc_info=True)
+    send(chat_id, text, markup, html=True)
+
+
 def handle_callback(query: dict) -> None:
     telegram("answerCallbackQuery", {"callback_query_id": query["id"]})
     user_id = query.get("from", {}).get("id", 0)
@@ -108,16 +135,12 @@ def handle_callback(query: dict) -> None:
     if not allowed(user_id):
         send(chat_id, no_access(user_id))
         return
-    kind, _, rest = (query.get("data") or "").partition(":")
-    if kind == "s" and rest in menu.SECTION_TITLES:
-        send(chat_id, menu.SECTION_HINT[rest], menu.section_keyboard(knowledge_dir(), rest), html=True)
-    elif kind == "a":
-        folder, _, stem = rest.partition(":")
-        article = menu.find(knowledge_dir(), folder, stem) if folder in menu.SECTION_TITLES else None
-        if article is None:
-            send(chat_id, menu.NOT_FOUND, menu.MAIN_KEYBOARD)
-            return
-        send(chat_id, menu.article_text(article), menu.back_keyboard(folder), html=True)
+    kind, _, node_id = (query.get("data") or "").partition(":")
+    node = menu.find(knowledge_dir(), node_id) if kind == "n" else None
+    if node is None:
+        send(chat_id, menu.NOT_FOUND, menu.MAIN_KEYBOARD, html=True)
+        return
+    show(chat_id, node, message.get("message_id"))
 
 
 def handle_update(update: dict) -> None:
@@ -142,8 +165,7 @@ def handle_update(update: dict) -> None:
 
     text = menu.ALIASES.get(text, text)
     if text in menu.SECTIONS:
-        folder = menu.SECTIONS[text]
-        send(chat_id, menu.SECTION_HINT[folder], menu.section_keyboard(knowledge_dir(), folder), html=True)
+        show(chat_id, menu.section(knowledge_dir(), menu.SECTIONS[text]))
         return
     if text == menu.ASK_AI:
         send(chat_id, menu.AI_PROMPT, {"force_reply": True, "input_field_placeholder": "Ваш вопрос"}, html=True)

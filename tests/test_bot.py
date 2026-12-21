@@ -31,14 +31,20 @@ def test_split_message():
     assert split_message("коротко") == ["коротко"]
 
 
-def test_menu_sections():
+def test_menu_tree():
     from bot import menu
 
     kb = Path(__file__).resolve().parent.parent / "knowledge_base"
-    for folder in menu.SECTION_TITLES:
-        items = menu.articles(kb, folder)
-        assert items, folder
-        for row in menu.section_keyboard(kb, folder)["inline_keyboard"]:
+    seen = 0
+    stack = [menu.section(kb, f) for f in menu.SECTION_TITLES]
+    while stack:
+        node = stack.pop()
+        text, markup = menu.render(node)
+        assert text.count("<b>") == text.count("</b>")
+        for row in markup["inline_keyboard"]:
             assert len(row[0]["callback_data"].encode()) <= 64
-        text = menu.article_text(items[0])
-        assert not text.startswith("#")
+            assert menu.find(kb, row[0]["callback_data"][2:]) is not None
+        if not node.is_dir:
+            seen += 1
+        stack.extend(node.children)
+    assert seen >= 20

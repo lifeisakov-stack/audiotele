@@ -4,9 +4,10 @@
 Тексты этого модуля отправляются с parse_mode=HTML.
 """
 
+import hashlib
 import html
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 INSTALL = "📦 Установка программ"
@@ -58,18 +59,6 @@ def greeting(first_name: str | None = None) -> str:
     )
 
 
-SECTION_HINT = {
-    "ustanovka": (
-        f"<b>{INSTALL}</b>\n{LINE}\n\n"
-        "Выберите нужную инструкцию:"
-    ),
-    "neispravnosti": (
-        f"<b>{PROBLEMS}</b>\n{LINE}\n\n"
-        "Выберите вашу проблему из списка.\n"
-        f"<i>Если её нет в списке — воспользуйтесь разделом «{ASK_AI}».</i>"
-    ),
-}
-
 AI_PROMPT = (
     f"<b>{ASK_AI}</b>\n{LINE}\n\n"
     "Опишите ваш вопрос или проблему своими словами.\n"
@@ -97,12 +86,27 @@ IT_NOT_SET = (
 NOT_FOUND = "Инструкция не найдена. Пожалуйста, откройте раздел заново."
 
 
-@dataclass(frozen=True)
-class Article:
-    folder: str
-    stem: str
-    title: str
+@dataclass
+class Node:
+    """Папка (раздел/категория) или статья базы знаний."""
+
     path: Path
+    rel: str
+    title: str
+    parent: "Node | None" = None
+    children: list["Node"] = field(default_factory=list)
+
+    @property
+    def is_dir(self) -> bool:
+        return self.path.is_dir()
+
+    @property
+    def id(self) -> str:
+        return hashlib.sha1(self.rel.encode()).hexdigest()[:12]
+
+    @property
+    def section(self) -> str:
+        return self.rel.split("/")[0]
 
 
 def _title(path: Path) -> str:
@@ -115,32 +119,67 @@ def button_text(title: str) -> str:
     return short if len(short) <= 60 else short[:57] + "..."
 
 
-def articles(kb_dir: Path, folder: str) -> list[Article]:
-    paths = sorted((kb_dir / folder).glob("*.md"))
-    return [Article(folder, p.stem, _title(p), p) for p in paths if p.name.lower() != "readme.md"]
+def _build(kb_dir: Path, path: Path, title: str, parent: Node | None) -> Node:
+    node = Node(path, path.relative_to(kb_dir).as_posix(), title, parent)
+    if path.is_dir():
+        for child in sorted(path.iterdir()):
+            if child.is_dir():
+                readme = child / "README.md"
+                node.children.append(_build(kb_dir, child, _title(readme) if readme.exists() else child.name, node))
+            elif child.suffix == ".md" and child.name.lower() != "readme.md":
+                node.children.append(_build(kb_dir, child, _title(child), node))
+    return node
 
 
-def find(kb_dir: Path, folder: str, stem: str) -> Article | None:
-    return next((a for a in articles(kb_dir, folder) if a.stem == stem), None)
+def section(kb_dir: Path, folder: str) -> Node:
+    return _build(kb_dir, kb_dir / folder, SECTION_TITLES[folder], None)
 
 
-def section_keyboard(kb_dir: Path, folder: str) -> dict:
-    icon = "📄" if folder == "ustanovka" else "🔹"
-    rows = [
-        [{"text": f"{icon} {button_text(a.title)}", "callback_data": f"a:{folder}:{a.stem}"}]
-        for a in articles(kb_dir, folder)
-    ]
-    return {"inline_keyboard": rows}
+def find(kb_dir: Path, node_id: str) -> Node | None:
+    stack = [section(kb_dir, f) for f in SECTION_TITLES]
+    while stack:
+        node = stack.pop()
+        if node.id == node_id:
+            return node
+        stack.extend(node.children)
+    return None
 
 
-def back_keyboard(folder: str) -> dict:
-    return {"inline_keyboard": [[{"text": "◀️ Назад к списку", "callback_data": f"s:{folder}"}]]}
+def _breadcrumbs(node: Node) -> str:
+    names = []
+    while node:
+        names.append(node.title)
+        node = node.parent
+    return " › ".join(html.escape(n) for n in reversed(names))
 
 
-def article_text(article: Article) -> str:
+def _hint(node: Node) -> str:
+    if any(c.is_dir for c in node.children):
+        return "Выберите категорию:"
+    if node.section == "neispravnosti":
+        return f"Выберите вашу проблему:\n\n<i>Нет вашей проблемы? Воспользуйтесь разделом «{ASK_AI}».</i>"
+    return "Выберите инструкцию:"
+
+
+def render(node: Node) -> tuple[str, dict]:
+    """Текст и кнопки для папки или статьи."""
+    back = []
+    if node.parent:
+        back = [[{"text": "◀️ Назад", "callback_data": f"n:{node.parent.id}"}]]
+    if not node.is_dir:
+        return article_text(node.path), {"inline_keyboard": back}
+    rows = []
+    for c in node.children:
+        label = c.title if c.is_dir else f"📄 {button_text(c.title)}"
+        rows.append([{"text": label, "callback_data": f"n:{c.id}"}])
+    text = f"<b>{_breadcrumbs(node)}</b>\n{LINE}\n\n{_hint(node)}"
+    return text, {"inline_keyboard": rows + back}
+
+
+def article_text(path: Path) -> str:
     """Markdown статьи → HTML для Telegram: заголовки жирным, остальное как есть."""
     lines = []
-    for raw in article.path.read_text(encoding="utf-8").strip().splitlines():
+    for raw in path.read_text(encoding="utf-8").strip().splitlines():
         line = html.escape(raw)
         m = re.match(r"^(#+)\s*(.*)$", line)
         if m and len(m.group(1)) == 1:
