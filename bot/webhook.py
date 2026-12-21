@@ -170,6 +170,9 @@ def handle_update(update: dict) -> None:
     if text == menu.ASK_AI:
         send(chat_id, menu.AI_PROMPT, {"force_reply": True, "input_field_placeholder": "Ваш вопрос"}, html=True)
         return
+    if text == menu.REMOTE:
+        send(chat_id, menu.REMOTE_TEXT, menu.remote_keyboard(knowledge_dir()), html=True)
+        return
     if text == menu.CONTACT_IT:
         if not it_chat_id():
             send(chat_id, menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)

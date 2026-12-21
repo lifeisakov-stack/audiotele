@@ -14,6 +14,7 @@ INSTALL = "📦 Установка программ"
 PROBLEMS = "🛠 Неисправности"
 ASK_AI = "🤖 AI-помощник"
 CONTACT_IT = "👨‍💻 IT-специалист"
+REMOTE = "🏠 Бот для удалёнщиков"
 
 # прежние подписи кнопок — у кого-то в Telegram ещё может висеть старая клавиатура
 ALIASES = {
@@ -30,6 +31,7 @@ MAIN_KEYBOARD = {
     "keyboard": [
         [{"text": INSTALL}, {"text": PROBLEMS}],
         [{"text": ASK_AI}, {"text": CONTACT_IT}],
+        [{"text": REMOTE}],
     ],
     "resize_keyboard": True,
     "is_persistent": True,
@@ -53,6 +55,8 @@ def greeting(first_name: str | None = None) -> str:
         "Решения типовых проблем: компьютер, гарнитура, интернет, Naumen.\n\n"
         f"<b>{ASK_AI}</b>\n"
         "Задайте вопрос своими словами — ответ будет найден в базе знаний.\n\n"
+        f"<b>{REMOTE}</b>\n"
+        "Техподдержка для сотрудников на удалённой работе.\n\n"
         f"<b>{CONTACT_IT}</b>\n"
         "Передать обращение специалисту IT-службы.\n\n"
         "Выберите раздел в меню ниже 👇"
@@ -82,6 +86,28 @@ IT_NOT_SET = (
     "ℹ️ Передача обращений IT-специалисту временно недоступна.\n"
     "Пожалуйста, обратитесь к руководителю группы (РГ) или дежурному оператору."
 )
+REMOTE_SUPPORT_URL = "https://clck.ru/3Gn3xc"
+REMOTE_NIGHT_URL = "https://t.me/ATJiraBot"
+REMOTE_TEXT = (
+    f"<b>{REMOTE}</b>\n{LINE}\n\n"
+    "Техподдержка для сотрудников, которые работают из дома.\n\n"
+    "🕘 <b>Пн–Пт, 9:00–18:00</b> — бот техподдержки удалёнщиков.\n"
+    "🌙 <b>Выходные и будни после 18:00</b> — дежурный бот @ATJiraBot.\n\n"
+    "Ниже — инструкции по удалённой работе (Удалёнка 2.0, VPN, антивирус)."
+)
+
+
+def remote_keyboard(kb_dir: Path) -> dict:
+    rows = [
+        [{"text": "🕘 Техподдержка (Пн–Пт 9:00–18:00)", "url": REMOTE_SUPPORT_URL}],
+        [{"text": "🌙 Дежурный бот (вечер и выходные)", "url": REMOTE_NIGHT_URL}],
+    ]
+    remote = next((c for c in section(kb_dir, "ustanovka").children if c.path.name.endswith("udalennaya_rabota")), None)
+    if remote:
+        rows.append([{"text": "📄 Инструкции по удалённой работе", "callback_data": f"n:{remote.id}"}])
+    return {"inline_keyboard": rows}
+
+
 NOT_FOUND = "Инструкция не найдена. Пожалуйста, откройте раздел заново."
 
 
