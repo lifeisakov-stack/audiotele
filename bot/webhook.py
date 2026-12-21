@@ -74,10 +74,13 @@ def allowed(user_id: int) -> bool:
     return not ids or user_id in ids
 
 
-def send(chat_id: int, text: str, markup: dict | None = None) -> None:
+def send(chat_id: int, text: str, markup: dict | None = None, html: bool = False) -> None:
     parts = split_message(text)
     for i, part in enumerate(parts):
         payload = {"chat_id": chat_id, "text": part}
+        if html:
+            payload["parse_mode"] = "HTML"
+            payload["link_preview_options"] = {"is_disabled": True}
         if markup and i == len(parts) - 1:
             payload["reply_markup"] = markup
         telegram("sendMessage", payload)
@@ -107,14 +110,14 @@ def handle_callback(query: dict) -> None:
         return
     kind, _, rest = (query.get("data") or "").partition(":")
     if kind == "s" and rest in menu.SECTION_TITLES:
-        send(chat_id, menu.SECTION_HINT[rest], menu.section_keyboard(knowledge_dir(), rest))
+        send(chat_id, menu.SECTION_HINT[rest], menu.section_keyboard(knowledge_dir(), rest), html=True)
     elif kind == "a":
         folder, _, stem = rest.partition(":")
         article = menu.find(knowledge_dir(), folder, stem) if folder in menu.SECTION_TITLES else None
         if article is None:
-            send(chat_id, "Инструкция не найдена. Откройте раздел заново.", menu.MAIN_KEYBOARD)
+            send(chat_id, menu.NOT_FOUND, menu.MAIN_KEYBOARD)
             return
-        send(chat_id, menu.article_text(article), menu.back_keyboard(folder))
+        send(chat_id, menu.article_text(article), menu.back_keyboard(folder), html=True)
 
 
 def handle_update(update: dict) -> None:
@@ -131,29 +134,30 @@ def handle_update(update: dict) -> None:
         telegram("sendMessage", {"chat_id": chat_id, "text": f"ID этого чата: {chat_id}"})
         return
     if text.startswith("/"):
-        send(chat_id, GREETING, menu.MAIN_KEYBOARD)
+        send(chat_id, menu.greeting(user.get("first_name")), menu.MAIN_KEYBOARD, html=True)
         return
     if not allowed(user.get("id", 0)):
         send(chat_id, no_access(user.get("id", 0)))
         return
 
+    text = menu.ALIASES.get(text, text)
     if text in menu.SECTIONS:
         folder = menu.SECTIONS[text]
-        send(chat_id, menu.SECTION_HINT[folder], menu.section_keyboard(knowledge_dir(), folder))
+        send(chat_id, menu.SECTION_HINT[folder], menu.section_keyboard(knowledge_dir(), folder), html=True)
         return
     if text == menu.ASK_AI:
-        send(chat_id, menu.AI_PROMPT, {"force_reply": True, "input_field_placeholder": "Ваш вопрос"})
+        send(chat_id, menu.AI_PROMPT, {"force_reply": True, "input_field_placeholder": "Ваш вопрос"}, html=True)
         return
     if text == menu.CONTACT_IT:
         if not it_chat_id():
-            send(chat_id, menu.IT_NOT_SET, menu.MAIN_KEYBOARD)
+            send(chat_id, menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
             return
-        send(chat_id, menu.IT_PROMPT, {"force_reply": True, "input_field_placeholder": "Опишите проблему"})
+        send(chat_id, menu.IT_PROMPT, {"force_reply": True, "input_field_placeholder": "Опишите проблему"}, html=True)
         return
     replied = message.get("reply_to_message") or {}
-    if replied.get("from", {}).get("is_bot") and replied.get("text") == menu.IT_PROMPT:
+    if replied.get("from", {}).get("is_bot") and (replied.get("text") or "").startswith(menu.IT_PROMPT_TITLE):
         ok = forward_to_it(user, text, "Обращение к IT-специалисту (кнопка в боте)")
-        send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD)
+        send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
         return
 
     telegram("sendChatAction", {"chat_id": chat_id, "action": "typing"})
@@ -163,7 +167,27 @@ def handle_update(update: dict) -> None:
     send(chat_id, reply, menu.MAIN_KEYBOARD)
 
 
+def set_profile() -> None:
+    """Описание и команды бота, которые видны в Telegram до нажатия «Начать»."""
+    telegram("setMyDescription", {"description": (
+        "Виртуальный помощник IT-службы компании Audiotele.\n\n"
+        "• Инструкции по установке программ\n"
+        "• Решение технических неполадок\n"
+        "• Ответы AI-помощника по базе знаний\n"
+        "• Обращение к IT-специалисту"
+    )})
+    telegram("setMyShortDescription", {"short_description": "Техническая поддержка сотрудников Audiotele"})
+    telegram("setMyCommands", {"commands": [
+        {"command": "start", "description": "Главное меню"},
+        {"command": "id", "description": "Узнать мой Telegram ID"},
+    ]})
+
+
 def set_webhook(host: str) -> dict:
+    try:
+        set_profile()
+    except Exception:
+        log.exception("Не удалось обновить описание бота")
     return telegram(
         "setWebhook",
         {
