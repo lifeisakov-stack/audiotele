@@ -36,7 +36,8 @@ def it_message(user: dict, question: str, header: str = "Новое обраще
     return (
         f"{header}\n"
         f"От: {name} ({username}, id {user.get('id')})\n"
-        f"Проблема: {question}"
+        f"Проблема: {question}\n\n"
+        "↩️ Чтобы ответить сотруднику — нажмите «Ответить» на этом сообщении."
     )
 
 

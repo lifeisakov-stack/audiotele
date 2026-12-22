@@ -6,9 +6,11 @@
 
 import asyncio
 import hashlib
+import html
 import json
 import logging
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -156,11 +158,46 @@ def handle_callback(query: dict) -> None:
     show(chat_id, node, message.get("message_id"))
 
 
+def replied_user_id(message: dict) -> int | None:
+    """ID сотрудника из обращения, на которое ответили (строка «От: … id 123)»)."""
+    replied = message.get("reply_to_message") or {}
+    if not replied.get("from", {}).get("is_bot"):
+        return None
+    found = re.findall(r"id (\d+)\)", replied.get("text") or replied.get("caption") or "")
+    return int(found[-1]) if found else None
+
+
+def handle_it_reply(message: dict) -> bool:
+    """IT-специалист ответил на обращение — доставить ответ сотруднику. True, если обработано."""
+    it_chat = it_chat_id()
+    if not it_chat or message.get("chat", {}).get("id") != it_chat:
+        return False
+    target = replied_user_id(message)
+    if target is None:
+        return False
+    try:
+        if message.get("text"):
+            footer = f"\n\n<i>{menu.IT_ANSWER_FOOTER}</i>"
+            send(target, menu.IT_ANSWER_HEADER + html.escape(message["text"]) + footer, html=True)
+        else:  # фото, файл, голосовое — копируем как есть
+            send(target, menu.IT_ANSWER_HEADER + f"<i>{menu.IT_ANSWER_FOOTER}</i>", html=True)
+            telegram("copyMessage", {"chat_id": target, "from_chat_id": it_chat, "message_id": message["message_id"]})
+        telegram("sendMessage", {"chat_id": it_chat, "text": "✅ Ответ отправлен сотруднику.",
+                                 "reply_parameters": {"message_id": message["message_id"]}})
+    except Exception:
+        log.exception("Не удалось доставить ответ сотруднику %s", target)
+        telegram("sendMessage", {"chat_id": it_chat, "text": (
+            "❌ Не удалось отправить ответ: сотрудник, возможно, остановил бота.")})
+    return True
+
+
 def handle_update(update: dict) -> None:
     if "callback_query" in update:
         handle_callback(update["callback_query"])
         return
     message = update.get("message") or {}
+    if handle_it_reply(message):
+        return
     text = message.get("text")
     if not text:
         return
@@ -196,6 +233,10 @@ def handle_update(update: dict) -> None:
     replied = message.get("reply_to_message") or {}
     if replied.get("from", {}).get("is_bot") and (replied.get("text") or "").startswith((menu.IT_PROMPT_TITLE, menu.IT_REPLY_HINT)):
         ok = forward_to_it(user, text, "Обращение к IT-специалисту (кнопка в боте)")
+        send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
+        return
+    if replied.get("from", {}).get("is_bot") and (replied.get("text") or "").startswith(menu.IT_ANSWER_TITLE):
+        ok = forward_to_it(user, text, "Ответ сотрудника на сообщение IT-специалиста")
         send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
         return
 
