@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Audiotele · Техподдержка</title>
+<meta name="theme-color" content="#14141a">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Audiotele IT">
+<style>
+  :root {
+    --brand: #e5007e;
+    --brand-dark: #b80065;
+    --ink: #14141a;
+    --text: #1d1d24;
+    --muted: #6b6b78;
+    --bg: #f4f4f7;
+    --card: #ffffff;
+    --line: #e6e6ec;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--text); background: var(--bg); min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    background: var(--ink); color: #fff; position: sticky; top: 0; z-index: 5;
+    padding: calc(12px + env(safe-area-inset-top)) 20px 12px;
+  }
+  .bar { max-width: 860px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 36px; height: 36px; border-radius: 10px; flex: none; }
+  .brand { font-weight: 700; letter-spacing: .2px; line-height: 1.2; }
+  .brand small { display: block; font-weight: 400; color: #b9b9c6; font-size: 13px; }
+  .spacer { flex: 1; }
+  .user { color: #b9b9c6; font-size: 14px; text-align: right; }
+  .user button { background: none; border: 0; color: #fff; opacity: .7; cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 24px; margin: 4px 0 4px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  .lead { color: var(--muted); margin: 0 0 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .tile {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; cursor: pointer; text-align: left; font: inherit; color: inherit;
+    transition: transform .12s, box-shadow .12s, border-color .12s; display: block; width: 100%;
+  }
+  .tile:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(20,20,26,.08); border-color: #d6d6de; }
+  .tile .ico { font-size: 28px; }
+  .tile b { display: block; margin: 8px 0 2px; font-size: 17px; }
+  .tile span { color: var(--muted); font-size: 14px; }
+  .list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .row {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px; width: 100%;
+    background: none; border: 0; border-top: 1px solid var(--line); font: inherit; color: inherit;
+    text-align: left; cursor: pointer;
+  }
+  .row:first-child { border-top: 0; }
+  .row:hover { background: #fafafc; }
+  .row .t { flex: 1; }
+  .row .chev { color: #b0b0bc; font-size: 20px; }
+  .crumbs { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+  .crumbs a { color: var(--muted); text-decoration: none; cursor: pointer; }
+  .crumbs a:hover { color: var(--brand); }
+  .back {
+    display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; cursor: pointer;
+    color: var(--brand); font: inherit; font-weight: 600; padding: 0; margin-bottom: 12px;
+  }
+  .article {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .article a { color: var(--brand); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 6px; }
+  input, textarea {
+    width: 100%; font: inherit; color: inherit; padding: 12px 14px; border: 1px solid #d6d6de;
+    border-radius: 12px; background: #fff; outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(229,0,126,.12); }
+  textarea { min-height: 120px; resize: vertical; }
+  .field { margin-bottom: 14px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--brand); color: #fff; border: 0; border-radius: 12px; padding: 12px 20px;
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover { background: var(--brand-dark); }
+  .btn:disabled { opacity: .6; cursor: default; }
+  .btn.ghost { background: #fff; color: var(--text); border: 1px solid #d6d6de; }
+  .btn.block { width: 100%; }
+  .err { color: #c62828; font-size: 14px; min-height: 20px; margin: 4px 0 8px; }
+  .ok { background: #e9f8ef; border: 1px solid #bfe8cf; color: #17643a; border-radius: 12px; padding: 14px 16px; }
+  .login { max-width: 380px; margin: 8vh auto 0; }
+  .login .logo { width: 56px; height: 56px; border-radius: 16px; margin-bottom: 12px; }
+  .chat { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+  .msg { max-width: 85%; padding: 12px 14px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.me { align-self: flex-end; background: var(--ink); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg.wait { color: var(--muted); }
+  .composer { display: flex; gap: 8px; }
+  .composer textarea { min-height: 52px; height: 52px; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 10px; }
+  .links { display: grid; gap: 10px; margin: 16px 0 20px; }
+  .links a { text-decoration: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <img class="logo" src="/icon-192.png" alt="">
+    <div class="brand">Audiotele<small>Техническая поддержка</small></div>
+    <div class="spacer"></div>
+    <div class="user" id="user" hidden></div>
+  </div>
+</header>
+<main id="app"></main>
+
+<script>
+const app = document.getElementById('app');
+const userBox = document.getElementById('user');
+const S = { session: localStorage.getItem('session'), name: localStorage.getItem('name'), tree: null, chat: [] };
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(action, data = {}) {
+  const res = await fetch('/api/app', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(S.session ? { Authorization: 'Bearer ' + S.session } : {}) },
+    body: JSON.stringify({ action, ...data }),
+  });
+  const json = await res.json().catch(() => ({ error: 'Сервис временно недоступен' }));
+  if (res.status === 401) { logout(); throw new Error(json.error); }
+  if (!res.ok) throw new Error(json.error || 'Ошибка');
+  return json;
+}
+
+function logout() {
+  localStorage.removeItem('session'); localStorage.removeItem('name');
+  S.session = S.name = null; S.tree = null; S.chat = [];
+  location.hash = ''; render();
+}
+
+function go(hash) { location.hash = hash; }
+window.addEventListener('hashchange', render);
+
+/* ---------- экраны ---------- */
+
+function viewLogin() {
+  userBox.hidden = true;
+  app.innerHTML = `
+    <div class="login card">
+      <img class="logo" src="/icon-192.png" alt="">
+      <h1>Вход для сотрудников</h1>
+      <p class="lead">Помощник IT-службы Audiotele: инструкции, решения проблем и связь с IT-специалистом.</p>
+      <form id="f">
+        <div class="field"><label for="n">Имя и фамилия</label><input id="n" autocomplete="name" required></div>
+        <div class="field"><label for="p">Пароль</label><input id="p" type="password" autocomplete="current-password" required></div>
+        <div class="err" id="e"></div>
+        <button class="btn block" id="b">Войти</button>
+      </form>
+      <p class="note">Пароль можно узнать у руководителя группы (РГ) или в IT-отделе.</p>
+    </div>`;
+  document.getElementById('f').onsubmit = async ev => {
+    ev.preventDefault();
+    const b = document.getElementById('b'), e = document.getElementById('e');
+    b.disabled = true; e.textContent = '';
+    try {
+      const r = await api('login', { name: document.getElementById('n').value, password: document.getElementById('p').value });
+      S.session = r.session; S.name = r.name;
+      localStorage.setItem('session', r.session); localStorage.setItem('name', r.name);
+      render();
+    } catch (err) { e.textContent = err.message; b.disabled = false; }
+  };
+}
+
+function viewHome() {
+  app.innerHTML = `
+    <h1>Здравствуйте, ${esc(S.name.split(' ')[0])}!</h1>
+    <p class="lead">Помогу решить техническую проблему или найти нужную инструкцию.</p>
+    <div class="grid">
+      <button class="tile" data-go="s/0"><div class="ico">📦</div><b>Установка программ</b><span>Программы, сертификаты, VPN, почта</span></button>
+      <button class="tile" data-go="s/1"><div class="ico">🛠</div><b>Неисправности</b><span>Компьютер, гарнитура, интернет, Naumen</span></button>
+      <button class="tile" data-go="ai"><div class="ico">🤖</div><b>AI-помощник</b><span>Задайте вопрос своими словами</span></button>
+      <button class="tile" data-go="it"><div class="ico">👨‍💻</div><b>IT-специалист</b><span>Передать обращение в IT-службу</span></button>
+      <button class="tile" data-go="remote"><div class="ico">🏠</div><b>Для удалёнщиков</b><span>Техподдержка при работе из дома</span></button>
+    </div>`;
+  app.querySelectorAll('[data-go]').forEach(t => t.onclick = () => go(t.dataset.go));
+}
+
+async function loadTree() {
+  if (!S.tree) S.tree = await api('tree');
+  return S.tree;
+}
+
+function findPath(nodes, id, path = []) {
+  for (const n of nodes) {
+    const p = [...path, n];
+    if (n.id === id) return p;
+    if (n.children) { const r = findPath(n.children, id, p); if (r) return r; }
+  }
+  return null;
+}
+
+function crumbs(path) {
+  return `<div class="crumbs"><a data-go="">Главная</a>${path.map((n, i) =>
+    ' › ' + (i < path.length - 1 ? `<a data-go="n/${n.id}">${esc(n.title)}</a>` : esc(n.title))).join('')}</div>`;
+}
+
+function bindGo() { app.querySelectorAll('[data-go]').forEach(t => t.onclick = () => go(t.dataset.go)); }
+
+function shortTitle(t) { return t.split(' (')[0]; }
+
+async function viewNode(id) {
+  const tree = await loadTree();
+  const path = findPath(tree.sections, id);
+  if (!path) return go('');
+  const node = path[path.length - 1];
+  const up = path.length > 1 ? `n/${path[path.length - 2].id}` : '';
+  if (node.children) {
+    const hasDirs = node.children.some(c => c.children);
+    app.innerHTML = `${crumbs(path)}
+      <button class="back" data-go="${up}">← Назад</button>
+      <h1>${esc(node.title)}</h1>
+      <p class="lead">${hasDirs ? 'Выберите категорию' : 'Выберите инструкцию'}</p>
+      <div class="list">${node.children.map(c => `
+        <button class="row" data-go="n/${c.id}"><span>${c.children ? '' : '📄'}</span>
+        <span class="t">${esc(c.children ? c.title : shortTitle(c.title))}</span><span class="chev">›</span></button>`).join('')}
+      </div>
+      ${path[0] === tree.sections[1] ? `<p class="note">Нет вашей проблемы? Спросите <a href="#ai">AI-помощника</a>.</p>` : ''}`;
+  } else {
+    app.innerHTML = `${crumbs(path)}<button class="back" data-go="${up}">← Назад</button><div class="article">Загрузка…</div>`;
+    bindGo();
+    const r = await api('article', { id });
+    app.querySelector('.article').innerHTML = r.html;
+    window.scrollTo(0, 0);
+    return;
+  }
+  bindGo();
+  window.scrollTo(0, 0);
+}
+
+function viewAI() {
+  app.innerHTML = `
+    <button class="back" data-go="">← Главная</button>
+    <h1>🤖 AI-помощник</h1>
+    <p class="lead">Опишите вопрос или проблему своими словами — я найду решение в базе знаний компании.</p>
+    <div class="chat" id="chat"></div>
+    <form class="composer" id="f">
+      <textarea id="q" placeholder="Например: не работает микрофон" required></textarea>
+      <button class="btn" id="b">➤</button>
+    </form>`;
+  bindGo();
+  const chat = document.getElementById('chat'), q = document.getElementById('q'), b = document.getElementById('b');
+  const draw = () => { chat.innerHTML = S.chat.map(m => `<div class="msg ${m.who}">${m.html}</div>`).join(''); };
+  draw();
+  q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('f').requestSubmit(); } };
+  document.getElementById('f').onsubmit = async ev => {
+    ev.preventDefault();
+    const text = q.value.trim(); if (!text) return;
+    S.chat.push({ who: 'me', html: esc(text) }, { who: 'bot wait', html: 'Ищу ответ…' });
+    q.value = ''; b.disabled = true; draw(); window.scrollTo(0, document.body.scrollHeight);
+    try {
+      const r = await api('ask', { question: text });
+      S.chat[S.chat.length - 1] = { who: 'bot', html: r.answer };
+    } catch (err) {
+      S.chat[S.chat.length - 1] = { who: 'bot', html: esc(err.message) };
+    }
+    b.disabled = false; draw(); window.scrollTo(0, document.body.scrollHeight);
+  };
+}
+
+function viewIT() {
+  app.innerHTML = `
+    <button class="back" data-go="">← Главная</button>
+    <h1>👨‍💻 Обращение к IT-специалисту</h1>
+    <p class="lead">Опишите проблему: что произошло, в какой программе или на каком устройстве, номер рабочего места (если знаете).</p>
+    <form class="card" id="f">
+      <div class="field"><label for="t">Описание проблемы</label><textarea id="t" required></textarea></div>
+      <div class="err" id="e"></div>
+      <button class="btn" id="b">Отправить обращение</button>
+      <p class="note">Ответ передадут вам через руководителя группы (РГ) или дежурного оператора.</p>
+    </form>`;
+  bindGo();
+  document.getElementById('f').onsubmit = async ev => {
+    ev.preventDefault();
+    const b = document.getElementById('b'), e = document.getElementById('e');
+    b.disabled = true; e.textContent = '';
+    try {
+      await api('it', { text: document.getElementById('t').value });
+      document.getElementById('f').outerHTML = `<div class="ok">✅ <b>Обращение принято.</b><br>Оно передано IT-специалисту.</div>`;
+    } catch (err) { e.textContent = err.message; b.disabled = false; }
+  };
+}
+
+async function viewRemote() {
+  const tree = await loadTree();
+  const cat = tree.sections[0].children.find(c => /Удал/.test(c.title));
+  app.innerHTML = `
+    <button class="back" data-go="">← Главная</button>
+    <h1>🏠 Для удалёнщиков</h1>
+    <p class="lead">Техподдержка для сотрудников, которые работают из дома.</p>
+    <div class="links">
+      <a class="btn" href="${esc(tree.remote.support)}" target="_blank" rel="noopener">🕘 Техподдержка · Пн–Пт 9:00–18:00</a>
+      <a class="btn ghost" href="${esc(tree.remote.night)}" target="_blank" rel="noopener">🌙 Дежурный бот · вечер и выходные</a>
+    </div>
+    ${cat ? `<h2>Инструкции по удалённой работе</h2><div class="list">${cat.children.map(c => `
+      <button class="row" data-go="n/${c.id}"><span>📄</span><span class="t">${esc(shortTitle(c.title))}</span><span class="chev">›</span></button>`).join('')}</div>` : ''}`;
+  bindGo();
+}
+
+/* ---------- маршрутизация ---------- */
+
+async function render() {
+  if (!S.session) return viewLogin();
+  userBox.hidden = false;
+  userBox.innerHTML = `${esc(S.name)}<br><button id="out">Выйти</button>`;
+  document.getElementById('out').onclick = logout;
+  const h = location.hash.slice(1);
+  try {
+    if (h.startsWith('s/')) { const t = await loadTree(); return viewNode(t.sections[+h.slice(2)].id); }
+    if (h.startsWith('n/')) return await viewNode(h.slice(2));
+    if (h === 'ai') return viewAI();
+    if (h === 'it') return viewIT();
+    if (h === 'remote') return await viewRemote();
+    viewHome();
+  } catch (err) {
+    if (S.session) app.innerHTML = `<div class="card">${esc(err.message)}<br><br><button class="btn" onclick="location.reload()">Обновить</button></div>`;
+  }
+}
+
+render();
+</script>
+</body>
+</html>
