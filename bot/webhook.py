@@ -19,8 +19,9 @@ from pathlib import Path
 import anthropic
 
 from .assistant import make_assistant
-from .escalation import FORWARDED, GREETING, NOT_FORWARDED, it_chat_id, it_message, is_unanswered, no_access
-from . import menu
+from .escalation import (FORWARDED, GREETING, NOT_FORWARDED, it_chat_id, it_message, is_unanswered,
+                         no_access, ticket_number)
+from . import menu, store
 from .knowledge import load_documents
 from .text import TG_LIMIT, split_message
 
@@ -100,15 +101,55 @@ def send(chat_id: int, text: str, markup: dict | None = None, html: bool = False
         telegram("sendMessage", payload)
 
 
+def status_keyboard(n: int, status: str) -> dict:
+    def btn(code: str, label: str) -> dict:
+        mark = "• " if status == code else ""
+        return {"text": mark + label, "callback_data": f"t:{code[0]}:{n}"}
+    return {"inline_keyboard": [[btn("work", "🔧 В работе"), btn("done", "✅ Решено")]]}
+
+
+def open_ticket(user: dict, text: str, header: str, owner: str | None = None,
+                fields: dict | None = None) -> tuple[bool, int | None]:
+    """Завести обращение (если подключена база) и отправить его в IT-чат. → (отправлено, номер)."""
+    it_chat = it_chat_id()
+    if not it_chat:
+        return False, None
+    n = None
+    if store.enabled():
+        owner = owner or (f"tg:{user['id']}" if user.get("id") else None)
+        if owner:
+            try:
+                name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x) or "—"
+                n = store.create(owner, name, "tg" if user.get("id") else "web", text, header, fields)["n"]
+            except Exception:
+                log.exception("Не удалось сохранить обращение")
+    try:
+        payload = {"chat_id": it_chat, "text": it_message(user, text, header, n, fields)}
+        if n:
+            payload["reply_markup"] = status_keyboard(n, "new")
+        telegram("sendMessage", payload)
+        return True, n
+    except Exception:
+        log.exception("Не удалось переслать обращение IT-специалисту")
+        return False, n
+
+
 def forward_to_it(user: dict, text: str, header: str) -> bool:
+    return open_ticket(user, text, header)[0]
+
+
+def followup_to_it(t: dict, user: dict, text: str) -> bool:
+    """Сотрудник дописал в своё обращение — переслать в IT-чат с тем же номером."""
     it_chat = it_chat_id()
     if not it_chat:
         return False
     try:
-        telegram("sendMessage", {"chat_id": it_chat, "text": it_message(user, text, header)})
+        telegram("sendMessage", {
+            "chat_id": it_chat, "text": it_message(user, text, "Сообщение сотрудника", t["n"], t.get("fields")),
+            "reply_markup": status_keyboard(t["n"], t["status"])})
         return True
     except Exception:
-        log.exception("Не удалось переслать обращение IT-специалисту")
+        log.exception("Не удалось переслать сообщение по обращению")
         return False
 
 
@@ -135,6 +176,9 @@ def handle_callback(query: dict) -> None:
     message = query.get("message") or {}
     chat_id = message.get("chat", {}).get("id")
     if chat_id is None:
+        return
+    if (query.get("data") or "").startswith("t:") and chat_id == it_chat_id():
+        handle_status(query, message)
         return
     if not allowed(user_id):
         send(chat_id, no_access(user_id))
@@ -187,6 +231,33 @@ def handle_feedback(chat_id: int, message: dict, data: str) -> None:
              {"force_reply": True, "input_field_placeholder": "Что не получилось?"})
 
 
+def handle_status(query: dict, message: dict) -> None:
+    """Кнопки «🔧 В работе» / «✅ Решено» под обращением в IT-чате."""
+    _, code, n = query["data"].split(":", 2)
+    status = {"w": "work", "d": "done"}.get(code)
+    if not status or not store.enabled():
+        return
+    t = store.get(int(n))
+    if t is None:
+        return
+    who = query.get("from", {}).get("first_name") or "IT"
+    if t["status"] != status:
+        t["status"] = status
+        t["messages"].append({"from": "status", "text": f"{store.STATUSES[status]} · {who}", "ts": int(time.time())})
+        t["unread"] = True
+        store.save(t)
+        if t["owner"].startswith("tg:"):
+            try:
+                send(int(t["owner"][3:]), f"ℹ️ Обращение №{t['n']}: {store.STATUSES[status]}")
+            except Exception:
+                log.warning("Не удалось уведомить сотрудника о статусе", exc_info=True)
+    try:
+        telegram("editMessageReplyMarkup", {"chat_id": message["chat"]["id"], "message_id": message["message_id"],
+                                            "reply_markup": status_keyboard(t["n"], status)})
+    except Exception:
+        pass
+
+
 def replied_user_id(message: dict) -> int | None:
     """ID сотрудника из обращения, на которое ответили (строка «От: … id 123)»)."""
     replied = message.get("reply_to_message") or {}
@@ -201,17 +272,41 @@ def handle_it_reply(message: dict) -> bool:
     it_chat = it_chat_id()
     if not it_chat or message.get("chat", {}).get("id") != it_chat:
         return False
-    target = replied_user_id(message)
-    if target is None:
+    replied = message.get("reply_to_message") or {}
+    if not replied.get("from", {}).get("is_bot"):
         return False
+    target = replied_user_id(message)
+    n = ticket_number((replied.get("text") or replied.get("caption") or "").split("\n", 1)[0])
+    t = None
+    if n and store.enabled():
+        try:
+            t = store.get(n)
+        except Exception:
+            log.exception("Не удалось прочитать обращение %s", n)
+    if target is None and t is None:
+        if n or "(с сайта)" in (replied.get("text") or ""):
+            telegram("sendMessage", {"chat_id": it_chat, "reply_parameters": {"message_id": message["message_id"]},
+                                     "text": "❌ Обращение с сайта: без подключённой базы ответ не дойдёт. Свяжитесь через РГ."})
+            return True
+        return False
+    reply_text = message.get("text") or message.get("caption") or ""
+    if t is not None:
+        store.add_message(t, "it", reply_text or "📎 IT-специалист отправил файл — его можно получить через РГ.")
     try:
-        if message.get("text"):
-            footer = f"\n\n<i>{menu.IT_ANSWER_FOOTER}</i>"
-            send(target, menu.IT_ANSWER_HEADER + html.escape(message["text"]) + footer, html=True)
-        else:  # фото, файл, голосовое — копируем как есть
-            send(target, menu.IT_ANSWER_HEADER + f"<i>{menu.IT_ANSWER_FOOTER}</i>", html=True)
-            telegram("copyMessage", {"chat_id": target, "from_chat_id": it_chat, "message_id": message["message_id"]})
-        telegram("sendMessage", {"chat_id": it_chat, "text": "✅ Ответ отправлен сотруднику.",
+        if target is not None:
+            header = menu.it_answer_header(n)
+            if message.get("text"):
+                footer = f"\n\n<i>{menu.IT_ANSWER_FOOTER}</i>"
+                send(target, header + html.escape(message["text"]) + footer, html=True)
+            else:  # фото, файл, голосовое — копируем как есть
+                send(target, header + f"<i>{menu.IT_ANSWER_FOOTER}</i>", html=True)
+                telegram("copyMessage", {"chat_id": target, "from_chat_id": it_chat, "message_id": message["message_id"]})
+            done = "✅ Ответ отправлен сотруднику в Telegram."
+        else:
+            done = "✅ Ответ отправлен — сотрудник увидит его на сайте в «Мои обращения»."
+            if not message.get("text"):
+                done += "\n⚠️ На сайт доходит только текст — опишите словами."
+        telegram("sendMessage", {"chat_id": it_chat, "text": done,
                                  "reply_parameters": {"message_id": message["message_id"]}})
     except Exception:
         log.exception("Не удалось доставить ответ сотруднику %s", target)
@@ -235,6 +330,8 @@ def handle_update(update: dict) -> None:
     if text.startswith("/id"):
         telegram("sendMessage", {"chat_id": chat_id, "text": f"ID этого чата: {chat_id}"})
         return
+    if message["chat"].get("type") != "private":
+        return  # в группах (например, IT-группе) бот отвечает только на ответы к обращениям и /id
     if text.startswith("/"):
         send(chat_id, menu.greeting(user.get("first_name")), menu.MAIN_KEYBOARD, html=True)
         return
@@ -271,7 +368,13 @@ def handle_update(update: dict) -> None:
         send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
         return
     if replied.get("from", {}).get("is_bot") and (replied.get("text") or "").startswith(menu.IT_ANSWER_TITLE):
-        ok = forward_to_it(user, text, "Ответ сотрудника на сообщение IT-специалиста")
+        n = ticket_number((replied.get("text") or "").split("\n", 1)[0])
+        t = store.get(n) if n and store.enabled() else None
+        if t is not None and t["owner"] == f"tg:{user.get('id')}":
+            store.add_message(t, "user", text)
+            ok = followup_to_it(t, user, text)
+        else:
+            ok = forward_to_it(user, text, "Ответ сотрудника на сообщение IT-специалиста")
         send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
         return
 

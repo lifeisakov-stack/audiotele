@@ -235,6 +235,30 @@
   .kb-img { display: block; margin: 0 0 14px; border-radius: var(--radius); overflow: hidden;
     border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(102,45,145,.12); }
   .kb-img img { display: block; width: 100%; height: auto; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .two { grid-template-columns: 1fr; gap: 0; } }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg label { cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span { display: inline-block; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--input); font-weight: 600; font-size: 14px; transition: all .2s; }
+  .seg input:checked + span { background: var(--lav); border-color: var(--purple); color: var(--purple); }
+  @media (prefers-color-scheme: dark) { .seg input:checked + span { color: #d9b8f5; border-color: #8a4cc0; } }
+  .badge { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--brand);
+    color: #fff; font-size: 13px; font-style: normal; text-align: center; vertical-align: 3px; margin-left: 4px; }
+  .chip { flex: none; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+    background: var(--lav); color: var(--purple); }
+  .chip.work { background: #fff3d6; color: #8a5a00; } .chip.done { background: var(--ok-bg); color: var(--ok-text); }
+  @media (prefers-color-scheme: dark) { .chip { color: #d9b8f5; } .chip.work { background: #3a2e12; color: #f5c96a; } }
+  .row.ticket .tn { font-weight: 800; color: var(--brand); min-width: 54px; position: relative; }
+  .dot { position: absolute; top: 2px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); }
+  .thead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .thead h1 { margin: 0; }
+  .meta { color: var(--muted); margin: 8px 0 16px; font-size: 14px; }
+  .msg .ts { display: block; font-size: 11px; opacity: .6; margin-top: 4px; }
+  .msg .who { display: block; font-size: 13px; color: var(--brand); margin-bottom: 2px; }
+  .msg.sys { align-self: center; background: none; color: var(--muted); font-size: 13px; padding: 2px 8px; }
+  .thead + .ok, .ok + .meta { margin-top: 12px; }
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   @keyframes float { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-14px, 12px); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -307,7 +331,9 @@ function viewLogin() {
     const b = document.getElementById('b'), e = document.getElementById('e');
     b.disabled = true; e.textContent = '';
     try {
-      const r = await api('login', { name: document.getElementById('n').value, password: document.getElementById('p').value });
+      let device = localStorage.getItem('device');
+      if (!device) { device = (crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('')); localStorage.setItem('device', device); }
+      const r = await api('login', { name: document.getElementById('n').value, password: document.getElementById('p').value, device });
       S.session = r.session; S.name = r.name;
       localStorage.setItem('session', r.session); localStorage.setItem('name', r.name);
       render();
@@ -333,6 +359,7 @@ function viewHome() {
       <button class="tile" data-go="s/1"><div class="ico">🛠</div><b>Неисправности</b><span>Компьютер, гарнитура, интернет, Naumen</span></button>
       <button class="tile" data-go="ai"><div class="ico">🤖</div><b>AI-помощник</b><span>Задайте вопрос своими словами</span></button>
       <button class="tile" data-go="it"><div class="ico">👨‍💻</div><b>IT-специалист</b><span>Передать обращение в IT-службу</span></button>
+      <button class="tile" data-go="tickets"><div class="ico">📨</div><b>Мои обращения <i class="badge" id="badge" hidden></i></b><span>Ответы IT-специалиста и статусы</span></button>
       <button class="tile" data-go="remote"><div class="ico">🏠</div><b>Для удалёнщиков</b><span>Техподдержка при работе из дома</span></button>
     </div>
     <section class="about" id="about">
@@ -347,6 +374,7 @@ function viewHome() {
       </div>
     </section>`;
   countUp();
+  api('tickets').then(r => { const b = document.getElementById('badge'); if (b && r.unread) { b.textContent = r.unread; b.hidden = false; } }).catch(() => {});
   app.querySelectorAll('[data-go]').forEach(t => t.onclick = () => go(t.dataset.go));
   const sq = document.getElementById('sq'), results = document.getElementById('results'), tiles = document.getElementById('tiles');
   let timer, last = '';
@@ -486,12 +514,21 @@ function viewIT() {
   app.innerHTML = `
     <button class="back" data-go="">← Главная</button>
     <h1>👨‍💻 Обращение к IT-специалисту</h1>
-    <p class="lead">Опишите проблему: что произошло, в какой программе или на каком устройстве, номер рабочего места (если знаете).</p>
+    <p class="lead">Опишите проблему — ответ IT-специалиста придёт в раздел «Мои обращения».</p>
     <form class="card" id="f">
-      <div class="field"><label for="t">Описание проблемы</label><textarea id="t" required></textarea></div>
+      <div class="two">
+        <div class="field"><label for="wp">Номер рабочего места</label><input id="wp" maxlength="40" placeholder="Например: 214 или «удалённо»" value="${esc(localStorage.getItem('wp') || '')}"></div>
+        <div class="field"><label for="pr">Проект</label><input id="pr" maxlength="60" placeholder="Например: Банк, АИС Город" value="${esc(localStorage.getItem('pr') || '')}"></div>
+      </div>
+      <div class="field"><label>Срочность</label>
+        <div class="seg" id="urg">
+          <label><input type="radio" name="u" value="low"><span>🟢 Не срочно</span></label>
+          <label><input type="radio" name="u" value="normal" checked><span>🟡 Обычная</span></label>
+          <label><input type="radio" name="u" value="high"><span>🔴 Не могу работать</span></label>
+        </div></div>
+      <div class="field"><label for="t">Описание проблемы</label><textarea id="t" required placeholder="Что произошло, в какой программе, что уже пробовали"></textarea></div>
       <div class="err" id="e"></div>
       <button class="btn" id="b">Отправить обращение</button>
-      <p class="note">Ответ передадут вам через руководителя группы (РГ) или дежурного оператора.</p>
     </form>`;
   bindGo();
   const prefill = sessionStorage.getItem('itPrefill');
@@ -505,10 +542,84 @@ function viewIT() {
     const b = document.getElementById('b'), e = document.getElementById('e');
     b.disabled = true; e.textContent = '';
     try {
-      await api('it', { text: document.getElementById('t').value });
-      document.getElementById('f').outerHTML = `<div class="ok">✅ <b>Обращение принято.</b><br>Оно передано IT-специалисту.</div>`;
+      const wp = document.getElementById('wp').value.trim(), pr = document.getElementById('pr').value.trim();
+      localStorage.setItem('wp', wp); localStorage.setItem('pr', pr);
+      const r = await api('it', { text: document.getElementById('t').value, workplace: wp, project: pr,
+        urgency: document.querySelector('#urg input:checked').value });
+      if (r.n) { sessionStorage.setItem('justSent', r.n); return go('t/' + r.n); }
+      document.getElementById('f').outerHTML = `<div class="ok">✅ <b>Обращение принято.</b><br>Оно передано IT-специалисту. Ответ передадут через РГ или дежурного оператора.</div>`;
     } catch (err) { e.textContent = err.message; b.disabled = false; }
   };
+}
+
+const fmtTime = ts => new Date(ts * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const chip = (s, t) => `<span class="chip ${s}">${esc(t)}</span>`;
+
+async function viewTickets() {
+  app.innerHTML = `<button class="back" data-go="">← Главная</button><h1>📨 Мои обращения</h1><p class="lead">Загружаю…</p>`;
+  bindGo();
+  const r = await api('tickets');
+  if (location.hash !== '#tickets') return;
+  const body = !r.enabled
+    ? `<div class="card">История обращений скоро появится: IT-отдел подключает базу данных.<br><br>Пока ответ на обращение передадут через РГ или дежурного оператора.</div>`
+    : !r.tickets.length
+      ? `<div class="card empty">Обращений пока нет.<br><br><button class="btn" data-go="it">Написать IT-специалисту</button></div>`
+      : `<div class="list">${r.tickets.map(t => `
+        <button class="row ticket" data-go="t/${t.n}">
+          <span class="tn">№${t.n}${t.unread ? '<i class="dot"></i>' : ''}</span>
+          <span class="t">${esc(t.text)}<span class="where">${fmtTime(t.updated)}</span></span>
+          ${chip(t.status, t.status_title)}</button>`).join('')}</div>`;
+  app.innerHTML = `<button class="back" data-go="">← Главная</button><h1>📨 Мои обращения</h1>
+    <p class="lead">Здесь ответы IT-специалиста и статус каждого обращения.</p>${body}
+    ${r.enabled && r.tickets.length ? '<p><button class="btn ghost" data-go="it">＋ Новое обращение</button></p>' : ''}`;
+  bindGo();
+}
+
+async function viewTicket(n) {
+  const hash = location.hash;
+  const t = await api('ticket', { n });
+  if (location.hash !== hash) return;
+  const f = t.fields || {};
+  const justSent = sessionStorage.getItem('justSent') == n;
+  sessionStorage.removeItem('justSent');
+  app.innerHTML = `
+    <button class="back" data-go="tickets">← Мои обращения</button>
+    <div class="thead"><h1>Обращение №${t.n}</h1>${chip(t.status, t.status_title)}</div>
+    ${justSent ? '<div class="ok">✅ <b>Обращение принято и передано IT-специалисту.</b> Ответ появится здесь — страницу можно закрыть.</div>' : ''}
+    <div class="meta">${[f.workplace && '🖥 ' + esc(f.workplace), f.project && '📁 ' + esc(f.project), f.urgency && '⚡ ' + esc(f.urgency)].filter(Boolean).join(' · ')}</div>
+    <div class="chat" id="chat"></div>
+    <form class="composer" id="f">
+      <textarea id="q" placeholder="Написать IT-специалисту…" required></textarea>
+      <button class="btn" id="b">➤</button>
+    </form>`;
+  bindGo();
+  const chat = document.getElementById('chat');
+  const draw = msgs => {
+    chat.innerHTML = msgs.map(m => m.from === 'status'
+      ? `<div class="msg sys">${m.html} · ${fmtTime(m.ts)}</div>`
+      : `<div class="msg ${m.from === 'user' ? 'me' : 'bot it'}">${m.from === 'it' ? '<b class="who">👨‍💻 IT-специалист</b>' : ''}${m.html}<span class="ts">${fmtTime(m.ts)}</span></div>`).join('');
+  };
+  draw(t.messages);
+  let count = t.messages.length;
+  const q = document.getElementById('q'), b = document.getElementById('b');
+  q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('f').requestSubmit(); } };
+  document.getElementById('f').onsubmit = async ev => {
+    ev.preventDefault();
+    const text = q.value.trim(); if (!text) return;
+    b.disabled = true;
+    try { const r = await api('reply', { n, text }); q.value = ''; draw(r.messages); count = r.messages.length;
+      document.querySelector('.thead .chip').outerHTML = chip(r.status, r.status_title); }
+    catch (err) { alert(err.message); }
+    b.disabled = false;
+  };
+  const timer = setInterval(async () => {
+    if (location.hash !== hash) return clearInterval(timer);
+    try {
+      const r = await api('ticket', { n });
+      if (r.messages.length !== count) { count = r.messages.length; draw(r.messages);
+        document.querySelector('.thead .chip').outerHTML = chip(r.status, r.status_title); }
+    } catch (e) {}
+  }, 15000);
 }
 
 async function viewRemote() {
@@ -541,6 +652,8 @@ async function render() {
     if (h === 'ai') return viewAI();
     if (h === 'it') return viewIT();
     if (h === 'remote') return await viewRemote();
+    if (h === 'tickets') return await viewTickets();
+    if (h.startsWith('t/')) return await viewTicket(+h.slice(2));
     viewHome();
   } catch (err) {
     if (S.session) app.innerHTML = `<div class="card">${esc(err.message)}<br><br><button class="btn" onclick="location.reload()">Обновить</button></div>`;

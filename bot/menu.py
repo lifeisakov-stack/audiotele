@@ -77,13 +77,19 @@ IT_PROMPT = (
     "Опишите проблему одним сообщением:\n"
     "• что произошло;\n"
     "• в какой программе или на каком устройстве;\n"
-    "• номер рабочего места (если знаете).\n\n"
+    "• номер рабочего места и проект;\n"
+    "• насколько срочно (можете ли работать).\n\n"
     "Обращение будет передано специалисту IT-службы."
 )
 IT_ANSWER_TITLE = "💬 Ответ IT-специалиста"
 IT_ANSWER_HEADER = (
     f"<b>{IT_ANSWER_TITLE}</b>\n{LINE}\n\n"
 )
+def it_answer_header(n: int | None) -> str:
+    title = f"{IT_ANSWER_TITLE} · №{n}" if n else IT_ANSWER_TITLE
+    return f"<b>{title}</b>\n{LINE}\n\n"
+
+
 IT_ANSWER_FOOTER = "Чтобы ответить специалисту — нажмите «Ответить» на этом сообщении."
 IT_REPLY_HINT = "✍️ Напишите обращение в ответ на это сообщение:"
 BACK_TO_MENU = {"inline_keyboard": [[{"text": "◀️ Назад в меню", "callback_data": "m"}]]}

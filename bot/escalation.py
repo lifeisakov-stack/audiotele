@@ -30,15 +30,35 @@ def is_unanswered(answer: str) -> bool:
     return NO_ANSWER_MARKER in answer
 
 
-def it_message(user: dict, question: str, header: str = "Новое обращение (решения нет в базе знаний)") -> str:
+FIELD_TITLES = {"workplace": "🖥 Рабочее место", "project": "📁 Проект", "urgency": "⚡ Срочность"}
+URGENCY = {"low": "Не срочно", "normal": "Обычная", "high": "🔥 Срочно — не могу работать"}
+
+
+def it_message(user: dict, question: str, header: str = "Новое обращение (решения нет в базе знаний)",
+               ticket: int | None = None, fields: dict | None = None) -> str:
+    """Текст обращения для IT-чата. Сотрудник с сайта — user без "id"."""
     name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x) or "—"
-    username = f"@{user['username']}" if user.get("username") else "без username"
-    return (
-        f"{header}\n"
-        f"От: {name} ({username}, id {user.get('id')})\n"
-        f"Проблема: {question}\n\n"
-        "↩️ Чтобы ответить сотруднику — нажмите «Ответить» на этом сообщении."
-    )
+    if user.get("id"):
+        username = f"@{user['username']}" if user.get("username") else "без username"
+        who = f"От: {name} ({username}, id {user.get('id')})"
+        hint = "↩️ Чтобы ответить сотруднику — нажмите «Ответить» на этом сообщении."
+    else:
+        who = f"От: {name} (с сайта)"
+        hint = ("↩️ Ответьте на это сообщение — ответ появится у сотрудника на сайте в «Мои обращения»."
+                if ticket else "⚠️ Обращение с сайта: ответ через бота не дойдёт — свяжитесь с сотрудником через РГ.")
+    title = f"📩 Обращение №{ticket} · {header}" if ticket else header
+    lines = [title, who]
+    for key, label in FIELD_TITLES.items():
+        value = (fields or {}).get(key)
+        if value:
+            lines.append(f"{label}: {URGENCY.get(value, value) if key == 'urgency' else value}")
+    return "\n".join(lines) + f"\nПроблема: {question}\n\n{hint}"
+
+
+def ticket_number(text: str) -> int | None:
+    import re
+    m = re.search(r"№(\d+)", text or "")
+    return int(m.group(1)) if m else None
 
 
 def no_access(user_id: int) -> str:
