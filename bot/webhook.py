@@ -150,12 +150,39 @@ def handle_callback(query: dict) -> None:
                 pass
         send(chat_id, menu.MENU_SHOWN, menu.MAIN_KEYBOARD)
         return
-    kind, _, node_id = (query.get("data") or "").partition(":")
-    node = menu.find(knowledge_dir(), node_id) if kind == "n" else None
+    data = query.get("data") or ""
+    if data.startswith("f:"):
+        handle_feedback(chat_id, message, data)
+        return
+    kind, _, node_id = data.partition(":")
+    node = menu.find(knowledge_dir(), node_id) if kind in ("n", "o") else None
     if node is None:
         send(chat_id, menu.NOT_FOUND, menu.MAIN_KEYBOARD, html=True)
         return
-    show(chat_id, node, message.get("message_id"))
+    show(chat_id, node, message.get("message_id") if kind == "n" else None)
+
+
+def handle_feedback(chat_id: int, message: dict, data: str) -> None:
+    """Кнопки «👍 Помогло» / «👎 Не помогло» под инструкцией."""
+    _, mark, node_id = data.split(":", 2)
+    node = menu.find(knowledge_dir(), node_id)
+    if node is None:
+        return
+    # убрать кнопки оценки, оставив «Назад»
+    keyboard = (message.get("reply_markup") or {}).get("inline_keyboard", [])
+    rest = [row for row in keyboard if not any(b.get("callback_data", "").startswith("f:") for b in row)]
+    try:
+        telegram("editMessageReplyMarkup", {"chat_id": chat_id, "message_id": message.get("message_id"),
+                                            "reply_markup": {"inline_keyboard": rest}})
+    except Exception:
+        pass
+    if mark == "+":
+        send(chat_id, menu.FEEDBACK_THANKS)
+    elif not it_chat_id():
+        send(chat_id, menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
+    else:
+        send(chat_id, menu.not_helped_prompt(node.title),
+             {"force_reply": True, "input_field_placeholder": "Что не получилось?"})
 
 
 def replied_user_id(message: dict) -> int | None:
@@ -235,6 +262,12 @@ def handle_update(update: dict) -> None:
         ok = forward_to_it(user, text, "Обращение к IT-специалисту (кнопка в боте)")
         send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
         return
+    if replied.get("from", {}).get("is_bot") and (replied.get("text") or "").startswith(menu.NOT_HELPED_PREFIX):
+        m = re.search(menu.NOT_HELPED_TITLE_RE, replied.get("text") or "")
+        title = m.group(1) if m else "—"
+        ok = forward_to_it(user, text, f"Не помогла инструкция «{title}»")
+        send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
+        return
     if replied.get("from", {}).get("is_bot") and (replied.get("text") or "").startswith(menu.IT_ANSWER_TITLE):
         ok = forward_to_it(user, text, "Ответ сотрудника на сообщение IT-специалиста")
         send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
@@ -244,7 +277,11 @@ def handle_update(update: dict) -> None:
     reply = answer(text)
     if is_unanswered(reply):
         reply = FORWARDED if forward_to_it(user, text, "Новое обращение (решения нет в базе знаний)") else NOT_FORWARDED
-    send(chat_id, reply, menu.MAIN_KEYBOARD)
+    found = menu.search(knowledge_dir(), text, limit=3)
+    if found:
+        send(chat_id, reply + "\n\n" + menu.SEARCH_TITLE, {"inline_keyboard": menu.search_rows(found)})
+    else:
+        send(chat_id, reply, menu.MAIN_KEYBOARD)
 
 
 def set_profile() -> None:

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Audiotele · Техподдержка</title>
 <meta name="theme-color" content="#14141a">
+<meta name="color-scheme" content="light dark">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -20,7 +21,28 @@
     --bg: #f4f4f7;
     --card: #ffffff;
     --line: #e6e6ec;
+    --border: #d6d6de;
+    --input: #ffffff;
+    --hover: #fafafc;
+    --ok-bg: #e9f8ef; --ok-line: #bfe8cf; --ok-text: #17643a;
     --radius: 16px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #ececf1;
+      --muted: #9d9dab;
+      --bg: #0f0f13;
+      --card: #1a1a21;
+      --line: #2a2a33;
+      --border: #3a3a45;
+      --input: #14141a;
+      --hover: #22222b;
+      --ok-bg: #12301f; --ok-line: #1f5a37; --ok-text: #8fe0ae;
+      color-scheme: dark;
+    }
+    header { border-bottom: 1px solid var(--line); }
+    .msg.me { background: var(--brand) !important; }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
@@ -50,7 +72,7 @@
     padding: 18px; cursor: pointer; text-align: left; font: inherit; color: inherit;
     transition: transform .12s, box-shadow .12s, border-color .12s; display: block; width: 100%;
   }
-  .tile:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(20,20,26,.08); border-color: #d6d6de; }
+  .tile:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.12); border-color: var(--border); }
   .tile .ico { font-size: 28px; }
   .tile b { display: block; margin: 8px 0 2px; font-size: 17px; }
   .tile span { color: var(--muted); font-size: 14px; }
@@ -61,7 +83,7 @@
     text-align: left; cursor: pointer;
   }
   .row:first-child { border-top: 0; }
-  .row:hover { background: #fafafc; }
+  .row:hover { background: var(--hover); }
   .row .t { flex: 1; }
   .row .chev { color: #b0b0bc; font-size: 20px; }
   .crumbs { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
@@ -79,8 +101,8 @@
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
   label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 6px; }
   input, textarea {
-    width: 100%; font: inherit; color: inherit; padding: 12px 14px; border: 1px solid #d6d6de;
-    border-radius: 12px; background: #fff; outline: none;
+    width: 100%; font: inherit; color: inherit; padding: 12px 14px; border: 1px solid var(--border);
+    border-radius: 12px; background: var(--input); outline: none;
   }
   input:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(229,0,126,.12); }
   textarea { min-height: 120px; resize: vertical; }
@@ -92,10 +114,18 @@
   }
   .btn:hover { background: var(--brand-dark); }
   .btn:disabled { opacity: .6; cursor: default; }
-  .btn.ghost { background: #fff; color: var(--text); border: 1px solid #d6d6de; }
+  .btn.ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+  .btn.ghost:hover { background: var(--hover); }
   .btn.block { width: 100%; }
   .err { color: #c62828; font-size: 14px; min-height: 20px; margin: 4px 0 8px; }
-  .ok { background: #e9f8ef; border: 1px solid #bfe8cf; color: #17643a; border-radius: 12px; padding: 14px 16px; }
+  .ok { background: var(--ok-bg); border: 1px solid var(--ok-line); color: var(--ok-text); border-radius: 12px; padding: 14px 16px; }
+  .search { position: relative; margin: 0 0 18px; }
+  .search input { padding-left: 44px; height: 52px; border-radius: 14px; font-size: 16px; }
+  .search .si { position: absolute; left: 15px; top: 14px; font-size: 18px; opacity: .6; }
+  .row .where { display: block; color: var(--muted); font-size: 13px; }
+  .empty { color: var(--muted); padding: 18px 16px; }
+  .feedback { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .feedback span { color: var(--muted); margin-right: 4px; }
   .login { max-width: 380px; margin: 8vh auto 0; }
   .login .logo { width: 56px; height: 56px; border-radius: 16px; margin-bottom: 12px; }
   .chat { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
@@ -184,7 +214,10 @@ function viewHome() {
   app.innerHTML = `
     <h1>Здравствуйте, ${esc(S.name.split(' ')[0])}!</h1>
     <p class="lead">Помогу решить техническую проблему или найти нужную инструкцию.</p>
-    <div class="grid">
+    <div class="search"><span class="si">🔎</span>
+      <input id="sq" type="search" placeholder="Поиск: микрофон, VPN, Naumen…" autocomplete="off"></div>
+    <div id="results" hidden></div>
+    <div class="grid" id="tiles">
       <button class="tile" data-go="s/0"><div class="ico">📦</div><b>Установка программ</b><span>Программы, сертификаты, VPN, почта</span></button>
       <button class="tile" data-go="s/1"><div class="ico">🛠</div><b>Неисправности</b><span>Компьютер, гарнитура, интернет, Naumen</span></button>
       <button class="tile" data-go="ai"><div class="ico">🤖</div><b>AI-помощник</b><span>Задайте вопрос своими словами</span></button>
@@ -192,6 +225,25 @@ function viewHome() {
       <button class="tile" data-go="remote"><div class="ico">🏠</div><b>Для удалёнщиков</b><span>Техподдержка при работе из дома</span></button>
     </div>`;
   app.querySelectorAll('[data-go]').forEach(t => t.onclick = () => go(t.dataset.go));
+  const sq = document.getElementById('sq'), results = document.getElementById('results'), tiles = document.getElementById('tiles');
+  let timer, last = '';
+  const run = async () => {
+    const q = sq.value.trim();
+    sessionStorage.setItem('q', q);
+    if (!q) { results.hidden = true; tiles.hidden = false; return; }
+    last = q;
+    const r = await api('search', { q });
+    if (q !== last) return;
+    tiles.hidden = true; results.hidden = false;
+    results.innerHTML = `<div class="list">${r.results.length ? r.results.map(x => `
+      <button class="row" data-go="n/${x.id}"><span>📄</span><span class="t">${esc(shortTitle(x.title))}
+      <span class="where">${esc(x.where)}</span></span><span class="chev">›</span></button>`).join('')
+      : `<div class="empty">Ничего не нашлось. Попробуйте другие слова или спросите <a href="#ai">AI-помощника</a>.</div>`}</div>`;
+    results.querySelectorAll('[data-go]').forEach(t => t.onclick = () => go(t.dataset.go));
+  };
+  sq.oninput = () => { clearTimeout(timer); timer = setTimeout(run, 250); };
+  sq.value = sessionStorage.getItem('q') || '';
+  if (sq.value) run();
 }
 
 async function loadTree() {
@@ -239,6 +291,17 @@ async function viewNode(id) {
     bindGo();
     const r = await api('article', { id });
     app.querySelector('.article').innerHTML = r.html;
+    app.insertAdjacentHTML('beforeend', `
+      <div class="feedback" id="fb"><span>Инструкция помогла?</span>
+        <button class="btn ghost" id="yes">👍 Помогло</button>
+        <button class="btn ghost" id="no">👎 Не помогло</button></div>`);
+    document.getElementById('yes').onclick = () => {
+      document.getElementById('fb').outerHTML = `<div class="ok feedback">Спасибо! Рады, что инструкция помогла 🙌</div>`;
+    };
+    document.getElementById('no').onclick = () => {
+      sessionStorage.setItem('itPrefill', `Не помогла инструкция «${r.title}».\nЧто не получилось: `);
+      go('it');
+    };
     window.scrollTo(0, 0);
     return;
   }
@@ -288,6 +351,12 @@ function viewIT() {
       <p class="note">Ответ передадут вам через руководителя группы (РГ) или дежурного оператора.</p>
     </form>`;
   bindGo();
+  const prefill = sessionStorage.getItem('itPrefill');
+  if (prefill) {
+    sessionStorage.removeItem('itPrefill');
+    const ta = document.getElementById('t'); ta.value = prefill; ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
   document.getElementById('f').onsubmit = async ev => {
     ev.preventDefault();
     const b = document.getElementById('b'), e = document.getElementById('e');

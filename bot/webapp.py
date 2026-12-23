@@ -75,6 +75,14 @@ def _tree(node: menu.Node) -> dict:
     return item
 
 
+def _parents(node: menu.Node) -> list[menu.Node]:
+    result = []
+    while node.parent:
+        node = node.parent
+        result.insert(0, node)
+    return result
+
+
 def _web_user(name: str) -> dict:
     # Формат как у пользователя Telegram, но без «id N)» — на сайт ответить через бота нельзя.
     return {"first_name": name}
@@ -108,6 +116,12 @@ def handle(payload: dict, session: str | None) -> dict:
         if node is None or node.is_dir:
             raise AppError(404, menu.NOT_FOUND)
         return {"title": node.title, "html": _linkify(menu.article_text(node.path))}
+
+    if action == "search":
+        query = str(payload.get("q", ""))[:200]
+        return {"results": [{"id": n.id, "title": n.title,
+                             "where": " › ".join(x.title for x in _parents(n))}
+                            for n in menu.search(knowledge_dir(), query, limit=8)]}
 
     if action == "ask":
         question = str(payload.get("question", "")).strip()[:2000]

@@ -42,9 +42,20 @@ def test_menu_tree():
         text, markup = menu.render(node)
         assert text.count("<b>") == text.count("</b>")
         for row in markup["inline_keyboard"]:
-            assert len(row[0]["callback_data"].encode()) <= 64
-            assert menu.find(kb, row[0]["callback_data"][2:]) is not None
+            for button in row:
+                data = button["callback_data"]
+                assert len(data.encode()) <= 64
+                assert menu.find(kb, data.rsplit(":", 1)[1]) is not None
         if not node.is_dir:
             seen += 1
         stack.extend(node.children)
     assert seen >= 20
+
+
+def test_search():
+    from bot import menu
+
+    kb = Path(__file__).resolve().parent.parent / "knowledge_base"
+    assert menu.search(kb, "не работает микрофон")[0].title == "Не работает микрофон"
+    assert "VPN" in menu.search(kb, "не подключается vpn")[0].title
+    assert menu.search(kb, "привет") == []

@@ -178,6 +178,52 @@ def find(kb_dir: Path, node_id: str) -> Node | None:
     return None
 
 
+def all_articles(kb_dir: Path) -> list[Node]:
+    result, stack = [], [section(kb_dir, f) for f in SECTION_TITLES]
+    while stack:
+        node = stack.pop()
+        if node.is_dir:
+            stack.extend(node.children)
+        else:
+            result.append(node)
+    return result
+
+
+_STOP = {"не", "нет", "что", "как", "мне", "меня", "у", "в", "на", "и", "с", "по", "для", "это",
+         "делать", "почему", "когда", "где", "очень", "все", "всё", "или", "так", "уже"}
+
+
+def _stems(text: str) -> set[str]:
+    """Грубая «основа» слова: первые 5 букв — чтобы «микрофон», «микрофона», «микрофоном» совпадали."""
+    words = re.findall(r"[a-zа-яё0-9]+", text.lower().replace("ё", "е"))
+    return {w[:5] for w in words if len(w) >= 3 and w not in _STOP} - {"работ"}
+
+
+def search(kb_dir: Path, query: str, limit: int = 5) -> list[Node]:
+    """Поиск инструкций по словам запроса: совпадения в заголовке весят больше."""
+    q = _stems(query)
+    if not q:
+        return []
+    scored = []
+    for node in all_articles(kb_dir):
+        title = _stems(node.title)
+        body = _stems(node.path.read_text(encoding="utf-8"))
+        score = 3 * len(q & title) + len(q & body)
+        if score:
+            scored.append((score, node.title, node))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    if not scored:
+        return []
+    best = scored[0][0]
+    # отсекаем случайные совпадения по одному общему слову
+    return [n for score, _, n in scored[:limit] if score * 2 >= best]
+
+
+def search_rows(nodes: list[Node]) -> list[list[dict]]:
+    # «o:» — открыть статью новым сообщением, не затирая ответ AI
+    return [[{"text": f"📄 {button_text(n.title)}", "callback_data": f"o:{n.id}"}] for n in nodes]
+
+
 def _breadcrumbs(node: Node) -> str:
     names = []
     while node:
@@ -194,13 +240,30 @@ def _hint(node: Node) -> str:
     return "Выберите инструкцию:"
 
 
+FEEDBACK_THANKS = "Спасибо! Рады, что инструкция помогла 🙌"
+NOT_HELPED_PREFIX = "✍️ Опишите, что не получилось"
+NOT_HELPED_TITLE_RE = r"по инструкции «(.+?)»"
+SEARCH_TITLE = "🔎 Похожие инструкции:"
+
+
+def not_helped_prompt(title: str) -> str:
+    return f"{NOT_HELPED_PREFIX} по инструкции «{title}» — ответом на это сообщение. Я передам IT-специалисту:"
+
+
+def feedback_row(node: Node) -> list[dict]:
+    return [
+        {"text": "👍 Помогло", "callback_data": f"f:+:{node.id}"},
+        {"text": "👎 Не помогло", "callback_data": f"f:-:{node.id}"},
+    ]
+
+
 def render(node: Node) -> tuple[str, dict]:
     """Текст и кнопки для папки или статьи."""
     back = []
     if node.parent:
         back = [[{"text": "◀️ Назад", "callback_data": f"n:{node.parent.id}"}]]
     if not node.is_dir:
-        return article_text(node.path), {"inline_keyboard": back}
+        return article_text(node.path), {"inline_keyboard": [feedback_row(node)] + back}
     rows = []
     for c in node.children:
         label = c.title if c.is_dir else f"📄 {button_text(c.title)}"
