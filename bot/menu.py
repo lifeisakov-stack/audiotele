@@ -6,6 +6,8 @@
 
 import hashlib
 import html
+import json
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -270,6 +272,26 @@ def render(node: Node) -> tuple[str, dict]:
         rows.append([{"text": label, "callback_data": f"n:{c.id}"}])
     text = f"<b>{_breadcrumbs(node)}</b>\n{LINE}\n\n{_hint(node)}"
     return text, {"inline_keyboard": rows + back}
+
+
+_IMAGES_FILE = Path(__file__).with_name("kb_images.json")
+_IMAGES = json.loads(_IMAGES_FILE.read_text()) if _IMAGES_FILE.exists() else {}
+
+
+def image_path(node: Node) -> str | None:
+    """Адрес картинки-инструкции статьи на сайте (с версией, чтобы Telegram не держал старую)."""
+    if node.is_dir or node.path.stem not in _IMAGES:
+        return None
+    return f"/kb-img/{node.path.stem}.png?v={_IMAGES[node.path.stem]}"
+
+
+def preview(node: Node) -> dict:
+    """Картинка над текстом статьи в Telegram (через превью ссылки) или без превью."""
+    path = image_path(node)
+    if not path:
+        return {"is_disabled": True}
+    base = os.environ.get("PUBLIC_URL", "https://audiotele-bot.vercel.app").rstrip("/")
+    return {"url": base + path, "prefer_large_media": True, "show_above_text": True}
 
 
 def article_text(path: Path) -> str:

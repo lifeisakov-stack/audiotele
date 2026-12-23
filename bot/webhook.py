@@ -87,13 +87,14 @@ def allowed(user_id: int) -> bool:
     return not ids or user_id in ids
 
 
-def send(chat_id: int, text: str, markup: dict | None = None, html: bool = False) -> None:
+def send(chat_id: int, text: str, markup: dict | None = None, html: bool = False,
+         preview: dict | None = None) -> None:
     parts = split_message(text)
     for i, part in enumerate(parts):
         payload = {"chat_id": chat_id, "text": part}
         if html:
             payload["parse_mode"] = "HTML"
-            payload["link_preview_options"] = {"is_disabled": True}
+            payload["link_preview_options"] = (preview if preview and i == 0 else {"is_disabled": True})
         if markup and i == len(parts) - 1:
             payload["reply_markup"] = markup
         telegram("sendMessage", payload)
@@ -114,17 +115,18 @@ def forward_to_it(user: dict, text: str, header: str) -> bool:
 def show(chat_id: int, node: menu.Node, message_id: int | None = None) -> None:
     """Показать раздел/статью. При нажатии кнопки — заменить текущее сообщение, а не слать новое."""
     text, markup = menu.render(node)
+    link_preview = menu.preview(node)
     if message_id and len(text) <= TG_LIMIT:
         try:
             telegram("editMessageText", {
                 "chat_id": chat_id, "message_id": message_id, "text": text,
-                "parse_mode": "HTML", "link_preview_options": {"is_disabled": True},
+                "parse_mode": "HTML", "link_preview_options": link_preview,
                 "reply_markup": markup,
             })
             return
         except Exception:
             log.warning("Не удалось изменить сообщение, отправляю новое", exc_info=True)
-    send(chat_id, text, markup, html=True)
+    send(chat_id, text, markup, html=True, preview=link_preview)
 
 
 def handle_callback(query: dict) -> None:

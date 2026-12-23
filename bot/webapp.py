@@ -115,7 +115,8 @@ def handle(payload: dict, session: str | None) -> dict:
         node = menu.find(knowledge_dir(), str(payload.get("id", "")))
         if node is None or node.is_dir:
             raise AppError(404, menu.NOT_FOUND)
-        return {"title": node.title, "html": _linkify(menu.article_text(node.path))}
+        return {"title": node.title, "html": _linkify(menu.article_text(node.path)),
+                "image": menu.image_path(node)}
 
     if action == "search":
         query = str(payload.get("q", ""))[:200]

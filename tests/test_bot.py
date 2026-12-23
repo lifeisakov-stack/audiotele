@@ -59,3 +59,14 @@ def test_search():
     assert menu.search(kb, "не работает микрофон")[0].title == "Не работает микрофон"
     assert "VPN" in menu.search(kb, "не подключается vpn")[0].title
     assert menu.search(kb, "привет") == []
+
+
+def test_kb_images():
+    from bot import menu
+    kb = Path(__file__).resolve().parents[1] / "knowledge_base"
+    public = Path(__file__).resolve().parents[1] / "public"
+    for node in menu.all_articles(kb):
+        path = menu.image_path(node)
+        assert path, f"нет картинки для {node.rel}"
+        assert (public / path.split("?")[0].lstrip("/")).exists()
+        assert menu.preview(node)["show_above_text"] is True

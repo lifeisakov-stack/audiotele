@@ -232,6 +232,9 @@
   .login-logo { height: 34px; width: auto; margin-bottom: 18px; }
   .msg { border-radius: 20px; }
   .msg.me { background: var(--purple); }
+  .kb-img { display: block; margin: 0 0 14px; border-radius: var(--radius); overflow: hidden;
+    border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(102,45,145,.12); }
+  .kb-img img { display: block; width: 100%; height: auto; }
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   @keyframes float { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-14px, 12px); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -429,6 +432,8 @@ async function viewNode(id) {
     bindGo();
     const r = await api('article', { id });
     app.querySelector('.article').innerHTML = r.html;
+    if (r.image) app.querySelector('.article').insertAdjacentHTML('beforebegin',
+      `<a class="kb-img" href="${r.image}" target="_blank"><img src="${r.image}" alt="Схема: ${esc(r.title)}" loading="lazy"></a>`);
     app.insertAdjacentHTML('beforeend', `
       <div class="feedback" id="fb"><span>Инструкция помогла?</span>
         <button class="btn ghost" id="yes">👍 Помогло</button>
