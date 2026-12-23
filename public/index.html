@@ -361,6 +361,7 @@ function viewHome() {
       <button class="tile" data-go="it"><div class="ico">👨‍💻</div><b>IT-специалист</b><span>Передать обращение в IT-службу</span></button>
       <button class="tile" data-go="tickets"><div class="ico">📨</div><b>Мои обращения <i class="badge" id="badge" hidden></i></b><span>Ответы IT-специалиста и статусы</span></button>
       <button class="tile" data-go="remote"><div class="ico">🏠</div><b>Для удалёнщиков</b><span>Техподдержка при работе из дома</span></button>
+      <button class="tile" data-go="order"><div class="ico">🍕</div><b>Заказать</b><span>Пицца, KFC и кое-что после смены</span></button>
     </div>
     <section class="about" id="about">
       <h2>О компании Аудиотеле</h2>
@@ -622,6 +623,17 @@ async function viewTicket(n) {
   }, 15000);
 }
 
+async function viewOrder() {
+  const tree = await loadTree();
+  app.innerHTML = `
+    <button class="back" data-go="">← Главная</button>
+    <h1>🍕 Заказать</h1>
+    <p class="lead">Техника починена — можно и перекусить 😎<br>🍺 Пиво — строго после смены!</p>
+    <div class="links">${(tree.order || []).map(o =>
+      `<a class="btn ghost" href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title)}</a>`).join('')}</div>`;
+  bindGo();
+}
+
 async function viewRemote() {
   const tree = await loadTree();
   const cat = tree.sections[0].children.find(c => /Удал/.test(c.title));
@@ -653,6 +665,7 @@ async function render() {
     if (h === 'it') return viewIT();
     if (h === 'remote') return await viewRemote();
     if (h === 'tickets') return await viewTickets();
+    if (h === 'order') return await viewOrder();
     if (h.startsWith('t/')) return await viewTicket(+h.slice(2));
     viewHome();
   } catch (err) {

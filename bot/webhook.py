@@ -346,6 +346,9 @@ def handle_update(update: dict) -> None:
     if text == menu.ASK_AI:
         send(chat_id, menu.AI_PROMPT, menu.BACK_TO_MENU, html=True)
         return
+    if text == menu.ORDER:
+        send(chat_id, menu.ORDER_TEXT, menu.order_keyboard(), html=True)
+        return
     if text == menu.REMOTE:
         send(chat_id, menu.REMOTE_TEXT, menu.remote_keyboard(knowledge_dir()), html=True)
         return

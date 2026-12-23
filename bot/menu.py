@@ -25,6 +25,19 @@ ALIASES = {
     "👨‍💻 Обратиться к IT-специалисту": CONTACT_IT,
 }
 
+# Раздел «по приколу» — чтобы убрать, удалите ORDER из MAIN_KEYBOARD и плитку на сайте
+ORDER = "🍕 Заказать"
+ORDER_LINKS = [
+    ("🍕 Заказать пиццу", "https://dodopizza.uz/tashkent"),
+    ("🍗 Заказать KFC", "https://kfc.uz/"),
+    ("🍺 Заказать пиво", "https://eda.yandex.uz/"),
+]
+ORDER_TEXT = (
+    "<b>🍕 Заказать</b>\n\n"
+    "Техника починена — можно и перекусить 😎\n"
+    "🍺 Пиво — строго после смены!"
+)
+
 # кнопка → папка базы знаний
 SECTIONS = {INSTALL: "ustanovka", PROBLEMS: "neispravnosti"}
 SECTION_TITLES = {folder: title for title, folder in SECTIONS.items()}
@@ -33,7 +46,7 @@ MAIN_KEYBOARD = {
     "keyboard": [
         [{"text": INSTALL}, {"text": PROBLEMS}],
         [{"text": ASK_AI}, {"text": CONTACT_IT}],
-        [{"text": REMOTE}],
+        [{"text": REMOTE}, {"text": ORDER}],
     ],
     "resize_keyboard": True,
     "is_persistent": True,
@@ -109,6 +122,10 @@ REMOTE_TEXT = (
     "🌙 <b>Выходные и будни после 18:00</b> — дежурный бот @ATJiraBot.\n\n"
     "Ниже — инструкции по удалённой работе (Удалёнка 2.0, VPN, антивирус)."
 )
+
+
+def order_keyboard() -> dict:
+    return {"inline_keyboard": [[{"text": t, "url": u}] for t, u in ORDER_LINKS]}
 
 
 def remote_keyboard(kb_dir: Path) -> dict:

@@ -144,7 +144,8 @@ def handle(payload: dict, session: str | None) -> dict:
 
     if action == "tree":
         return {"sections": [_tree(menu.section(knowledge_dir(), f)) for f in menu.SECTION_TITLES],
-                "remote": {"support": menu.REMOTE_SUPPORT_URL, "night": menu.REMOTE_NIGHT_URL}}
+                "remote": {"support": menu.REMOTE_SUPPORT_URL, "night": menu.REMOTE_NIGHT_URL},
+                "order": [{"title": t, "url": u} for t, u in menu.ORDER_LINKS]}
 
     if action == "article":
         node = menu.find(knowledge_dir(), str(payload.get("id", "")))
