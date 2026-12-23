@@ -81,23 +81,21 @@ IT_PROMPT = (
     "• насколько срочно (можете ли работать).\n\n"
     "Обращение будет передано специалисту IT-службы."
 )
-IT_ANSWER_TITLE = "💬 Ответ IT-специалиста"
+IT_ANSWER_TITLE = "💬 Ответ IT"
+IT_ANSWER_TITLES = (IT_ANSWER_TITLE, "💬 Ответ IT-специалиста")  # второй — у старых сообщений
 IT_ANSWER_HEADER = (
     f"<b>{IT_ANSWER_TITLE}</b>\n{LINE}\n\n"
 )
 def it_answer_header(n: int | None) -> str:
     title = f"{IT_ANSWER_TITLE} · №{n}" if n else IT_ANSWER_TITLE
-    return f"<b>{title}</b>\n{LINE}\n\n"
+    return f"<b>{title}</b>\n\n"
 
 
-IT_ANSWER_FOOTER = "Чтобы ответить специалисту — нажмите «Ответить» на этом сообщении."
+IT_ANSWER_FOOTER = "↩️ Чтобы ответить — нажмите «Ответить»"
 IT_REPLY_HINT = "✍️ Напишите обращение в ответ на это сообщение:"
 BACK_TO_MENU = {"inline_keyboard": [[{"text": "◀️ Назад в меню", "callback_data": "m"}]]}
 MENU_SHOWN = "Главное меню 👇"
-IT_SENT = (
-    "✅ <b>Обращение принято</b>\n\n"
-    "Ваше обращение передано IT-специалисту. Ответ придёт сюда, в этот чат."
-)
+IT_SENT = "✅ Передано IT-специалисту. Ответ придёт сюда."
 IT_NOT_SET = (
     "ℹ️ Передача обращений IT-специалисту временно недоступна.\n"
     "Пожалуйста, обратитесь к руководителю группы (РГ) или дежурному оператору."

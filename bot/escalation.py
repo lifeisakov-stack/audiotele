@@ -34,25 +34,39 @@ FIELD_TITLES = {"workplace": "🖥 Рабочее место", "project": "📁 
 URGENCY = {"low": "Не срочно", "normal": "Обычная", "high": "🔥 Срочно — не могу работать"}
 
 
+URGENCY_MARK = {"low": "🟢", "normal": "🟡", "high": "🔴"}
+# Длинные заголовки из кода → короткая пометка источника в IT-чате
+SOURCE = {
+    "Обращение к IT-специалисту (кнопка в боте)": "бот",
+    "Обращение к IT-специалисту (с сайта)": "сайт",
+    "Новое обращение (решения нет в базе знаний)": "бот · нет в базе",
+    "Вопрос AI-помощнику с сайта (решения нет в базе знаний)": "сайт · нет в базе",
+    "Ответ сотрудника на сообщение IT-специалиста": "ответ сотрудника",
+    "Сообщение сотрудника": "💬 дописал",
+}
+
+
 def it_message(user: dict, question: str, header: str = "Новое обращение (решения нет в базе знаний)",
                ticket: int | None = None, fields: dict | None = None) -> str:
-    """Текст обращения для IT-чата. Сотрудник с сайта — user без "id"."""
+    """Короткая карточка обращения для IT-чата. Сотрудник с сайта — user без "id"."""
+    fields = fields or {}
     name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x) or "—"
+    source = SOURCE.get(header, header.replace("Не помогла инструкция", "👎"))
+    mark = URGENCY_MARK.get(fields.get("urgency"), "📩")
+    who = name
     if user.get("id"):
-        username = f"@{user['username']}" if user.get("username") else "без username"
-        who = f"От: {name} ({username}, id {user.get('id')})"
-        hint = "↩️ Чтобы ответить сотруднику — нажмите «Ответить» на этом сообщении."
-    else:
-        who = f"От: {name} (с сайта)"
-        hint = ("↩️ Ответьте на это сообщение — ответ появится у сотрудника на сайте в «Мои обращения»."
-                if ticket else "⚠️ Обращение с сайта: ответ через бота не дойдёт — свяжитесь с сотрудником через РГ.")
-    title = f"📩 Обращение №{ticket} · {header}" if ticket else header
-    lines = [title, who]
-    for key, label in FIELD_TITLES.items():
-        value = (fields or {}).get(key)
-        if value:
-            lines.append(f"{label}: {URGENCY.get(value, value) if key == 'urgency' else value}")
-    return "\n".join(lines) + f"\nПроблема: {question}\n\n{hint}"
+        who += f" · @{user['username']}" if user.get("username") else ""
+        who += f" (id {user['id']})"
+    top = " · ".join(x for x in (f"{mark} №{ticket}" if ticket else mark, who, source) if x)
+    lines = [top]
+    extra = " · ".join(x for x in (fields.get("workplace") and f"🖥 {fields['workplace']}",
+                                   fields.get("project") and f"📁 {fields['project']}") if x)
+    if extra:
+        lines.append(extra)
+    lines += ["", question]
+    if not user.get("id") and not ticket:
+        lines += ["", "⚠️ С сайта, база не подключена — ответ через РГ."]
+    return "\n".join(lines)
 
 
 def ticket_number(text: str) -> int | None:

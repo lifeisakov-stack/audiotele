@@ -248,7 +248,7 @@ def handle_status(query: dict, message: dict) -> None:
         store.save(t)
         if t["owner"].startswith("tg:"):
             try:
-                send(int(t["owner"][3:]), f"ℹ️ Обращение №{t['n']}: {store.STATUSES[status]}")
+                send(int(t["owner"][3:]), f"№{t['n']} · {store.STATUSES[status]}")
             except Exception:
                 log.warning("Не удалось уведомить сотрудника о статусе", exc_info=True)
     try:
@@ -284,9 +284,9 @@ def handle_it_reply(message: dict) -> bool:
         except Exception:
             log.exception("Не удалось прочитать обращение %s", n)
     if target is None and t is None:
-        if n or "(с сайта)" in (replied.get("text") or ""):
+        if n or "сайт" in (replied.get("text") or "").split("\n", 1)[0]:
             telegram("sendMessage", {"chat_id": it_chat, "reply_parameters": {"message_id": message["message_id"]},
-                                     "text": "❌ Обращение с сайта: без подключённой базы ответ не дойдёт. Свяжитесь через РГ."})
+                                     "text": "❌ Не доставлено: обращение с сайта, база не подключена. Свяжитесь через РГ."})
             return True
         return False
     reply_text = message.get("text") or message.get("caption") or ""
@@ -301,11 +301,11 @@ def handle_it_reply(message: dict) -> bool:
             else:  # фото, файл, голосовое — копируем как есть
                 send(target, header + f"<i>{menu.IT_ANSWER_FOOTER}</i>", html=True)
                 telegram("copyMessage", {"chat_id": target, "from_chat_id": it_chat, "message_id": message["message_id"]})
-            done = "✅ Ответ отправлен сотруднику в Telegram."
+            done = "✅ Доставлено"
         else:
-            done = "✅ Ответ отправлен — сотрудник увидит его на сайте в «Мои обращения»."
+            done = "✅ Доставлено на сайт"
             if not message.get("text"):
-                done += "\n⚠️ На сайт доходит только текст — опишите словами."
+                done += " (только текст — файлы на сайт не доходят)"
         telegram("sendMessage", {"chat_id": it_chat, "text": done,
                                  "reply_parameters": {"message_id": message["message_id"]}})
     except Exception:
@@ -367,7 +367,7 @@ def handle_update(update: dict) -> None:
         ok = forward_to_it(user, text, f"Не помогла инструкция «{title}»")
         send(chat_id, menu.IT_SENT if ok else menu.IT_NOT_SET, menu.MAIN_KEYBOARD, html=True)
         return
-    if replied.get("from", {}).get("is_bot") and (replied.get("text") or "").startswith(menu.IT_ANSWER_TITLE):
+    if replied.get("from", {}).get("is_bot") and (replied.get("text") or "").startswith(menu.IT_ANSWER_TITLES):
         n = ticket_number((replied.get("text") or "").split("\n", 1)[0])
         t = store.get(n) if n and store.enabled() else None
         if t is not None and t["owner"] == f"tg:{user.get('id')}":
