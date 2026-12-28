@@ -256,8 +256,8 @@ def rdp() -> str:
         _monitor(x=20, y=28, w=150, h=100)
         + f'<rect x="38" y="46" width="114" height="64" rx="6" fill="{W}"/>'
         f'<rect x="38" y="46" width="114" height="14" rx="6" fill="{P}"/>'
-        f'<text x="95" y="57" font-size="9" font-weight="700" fill="{W}" text-anchor="middle" font-family="Inter">mstsc</text>'
-        f'<rect x="48" y="68" width="94" height="10" rx="4" fill="{L}"/><rect x="48" y="84" width="60" height="10" rx="4" fill="{L}"/>'
+        f'<text x="95" y="57" font-size="9" font-weight="700" fill="{W}" text-anchor="middle" font-family="Inter">Учётные данные</text>'
+        f'<text x="48" y="77" font-size="9" font-weight="700" fill="{P}" font-family="Inter">TERMSRV/…</text><rect x="48" y="84" width="60" height="8" rx="4" fill="{L}"/>'
         f'<text x="114" y="104" font-size="9" font-weight="700" fill="{K}" font-family="Inter">удалить</text>'
         f'<circle cx="192" cy="120" r="30" fill="{K}"/>'
         f'<circle cx="182" cy="112" r="9" fill="none" stroke="{W}" stroke-width="5"/><path d="M188 118 l16 16 m-6 -6 l5 -5" stroke="{W}" stroke-width="5" stroke-linecap="round"/>'
