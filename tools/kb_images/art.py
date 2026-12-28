@@ -249,3 +249,16 @@ def route() -> str:
                 + arrow(142) + node(196, 80, "🛠", "IT") +
                 f'<rect x="78" y="146" width="84" height="30" rx="15" fill="{K}"/>'
                 f'<text x="120" y="166" font-size="13" font-weight="800" fill="{W}" text-anchor="middle" font-family="Inter">Admin 24</text>')
+
+
+def rdp() -> str:
+    return _svg(
+        _monitor(x=20, y=28, w=150, h=100)
+        + f'<rect x="38" y="46" width="114" height="64" rx="6" fill="{W}"/>'
+        f'<rect x="38" y="46" width="114" height="14" rx="6" fill="{P}"/>'
+        f'<text x="95" y="57" font-size="9" font-weight="700" fill="{W}" text-anchor="middle" font-family="Inter">mstsc</text>'
+        f'<rect x="48" y="68" width="94" height="10" rx="4" fill="{L}"/><rect x="48" y="84" width="60" height="10" rx="4" fill="{L}"/>'
+        f'<text x="114" y="104" font-size="9" font-weight="700" fill="{K}" font-family="Inter">удалить</text>'
+        f'<circle cx="192" cy="120" r="30" fill="{K}"/>'
+        f'<circle cx="182" cy="112" r="9" fill="none" stroke="{W}" stroke-width="5"/><path d="M188 118 l16 16 m-6 -6 l5 -5" stroke="{W}" stroke-width="5" stroke-linecap="round"/>'
+        f'<circle cx="214" cy="92" r="13" fill="{W}"/><path d="M208 86 l12 12 M220 86 l-12 12" stroke="{R}" stroke-width="4" stroke-linecap="round"/>')
